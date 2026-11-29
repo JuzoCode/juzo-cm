@@ -1,5 +1,5 @@
 use juzo_core::{
-    common::emojis::{smail_pensil, smail_tick},
+    common::emojis::{smail_pensil, smail_tick, smail_warning},
     db::user::{anketa, prelude::UserAnketa},
     domain::UserModel,
     gender,
@@ -113,7 +113,7 @@ pub async fn edit(
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} Пол не был изменён, но он будет, как минимум, закэшированным.",
-            smail_pensil(true)
+            smail_warning(true)
         )))
         .await?;
         return Ok(());

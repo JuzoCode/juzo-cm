@@ -3,7 +3,7 @@ use core::intrinsics::unreachable;
 use juzo_core::{
     application::JuzoBonus,
     common::{
-        emojis::{smail_pensil, smail_sweets, smail_tick},
+        emojis::{smail_pensil, smail_sweets, smail_tick, smail_warning},
         inflection::plur_sweets,
     },
     db::user::prelude::UserBalance,
@@ -171,7 +171,7 @@ pub async fn update(
     if res1.is_err() || res2.is_err() {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} Чат не был обновлён, но некоторые данные будут перекэшированы.",
-            smail_pensil(true)
+            smail_warning(true)
         )))
         .await?;
         return Ok(());

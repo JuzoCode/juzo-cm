@@ -30,7 +30,7 @@ pub async fn yes(
             INNER JOIN u
                 ON u.user_ids = a.user_ids
                AND u.username IS NOT NULL
-            WHERE a.show AND (a.agent OR a.spam);
+            WHERE a.show AND a.mask <> 0;
             "#
         ))
         .await
@@ -138,7 +138,7 @@ pub async fn help(
             INNER JOIN u
                 ON u.user_ids = a.user_ids
                AND u.username IS NOT NULL
-            WHERE a.show AND (a.agent OR a.spam);
+            WHERE a.show AND a.mask <> 0;
             "#
         ))
         .await

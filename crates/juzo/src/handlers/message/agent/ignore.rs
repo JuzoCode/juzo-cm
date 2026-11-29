@@ -1,6 +1,6 @@
 use juzo_core::{
     application::{UserIds, UserIndex, UserModel},
-    common::emojis::{smail_pensil, smail_tick},
+    common::emojis::{smail_pensil, smail_tick, smail_warning},
     db::agent::{agent, prelude::Agent},
     middlewares::outer::IgnoreSystem,
 };
@@ -114,7 +114,7 @@ pub async fn add(
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} <a href='{1}'>{2}</a> не был занесён в базу игнора, но данные перекэшированы.",
-            smail_pensil(true),
+            smail_warning(true),
             user.link(),
             user.full_name(),
         )))
@@ -222,7 +222,7 @@ async fn delete_core(
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} <a href='{1}'>{2}</a> не был вынесен из базы игнора, но данные перекэшированы.",
-            smail_pensil(true),
+            smail_warning(true),
             user.link(),
             user.full_name(),
         )))

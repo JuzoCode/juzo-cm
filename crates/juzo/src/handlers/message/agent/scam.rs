@@ -1,6 +1,6 @@
 use juzo_core::{
     application::{UserIds, UserIndex, UserModel},
-    common::emojis::{smail_pensil, smail_tick},
+    common::emojis::{smail_pensil, smail_tick, smail_warning},
     db::agent::{
         BlockFunc, agent,
         prelude::{Agent, BlockSystem},
@@ -137,10 +137,10 @@ pub async fn delete(
     }
     .id;
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
+    let Ok(Some((true, true))) = Agent::find_by_id(my_ids)
         .select_only()
-        .column(agent::Column::Agent)
-        .into_tuple::<bool>()
+        .columns([agent::Column::Agent, agent::Column::Spam])
+        .into_tuple::<(bool, bool)>()
         .one(&db)
         .await
     else {
@@ -192,7 +192,7 @@ pub async fn delete(
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} <a href='{1}'>{2}</a> не был вынесен из базы скама.",
-            smail_pensil(true),
+            smail_warning(true),
             user.link(),
             user.full_name(),
         )))
@@ -210,18 +210,18 @@ pub async fn delete(
         .await?;
 
         let _ = bot
-                .send(
-                    JuzoAnswer::<SendMessage>::to(&message)
-                        .text(
-                            "🗓 Вас вынесли из «Juzo | Scam System».\n<b>Впредь больше не нарушайте</b>, \
-                             лучше почитайте моё <a href='https://teletype.in/@juzo_cm/EULA'>пользовательское \
-                             соглашение</a> =)"
-                        )
-                        .chat_id(user.ids.0)
-                        .business_connection_id_option::<&str>(None)
-                        .reply_parameters_option::<ReplyParameters>(None),
-                )
-                .await;
+            .send(
+                JuzoAnswer::<SendMessage>::to(&message)
+                    .text(
+                        "🗓 Вас вынесли из «Juzo | Scam System».\n<b>Впредь больше не нарушайте</b>, \
+                         лучше почитайте моё <a href='https://teletype.in/@juzo_cm/EULA'>пользовательское \
+                         соглашение</a> =)",
+                    )
+                    .chat_id(user.ids.0)
+                    .business_connection_id_option::<&str>(None)
+                    .reply_parameters_option::<ReplyParameters>(None),
+            )
+            .await;
     } else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} <a href='{1}'>{2}</a> не находится в базе скама.",

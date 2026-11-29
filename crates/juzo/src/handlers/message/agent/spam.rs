@@ -1,6 +1,6 @@
 use juzo_core::{
     application::{ParseTgLink, UserIds, UserIndex, UserModel},
-    common::emojis::{smail_pensil, smail_tick},
+    common::emojis::{smail_pensil, smail_tick, smail_warning},
     db::agent::{agent, prelude::Agent},
     middlewares::outer::IgnoreSystem,
 };
@@ -192,12 +192,11 @@ pub async fn add(
     Ok(())
 }
 
-async fn delete_core(
+pub async fn delete(
     bot: Bot,
     message: Message,
     Extension(db): Extension<DbConn>,
     Extension(result): Extension<CommandResult>,
-    takeaway: bool,
 ) -> HandlerResult<()> {
     // SAFETY: TBA will never return None in message.from().
     let my_ids = unsafe {
@@ -226,21 +225,42 @@ async fn delete_core(
             .or_else(|| message.caption())
             .unwrap_unchecked()
     };
-    let args = result.args::<1>(text);
+    let args = result.args::<4>(text);
 
-    let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
-            let Ok(found_user) = user_ind
-                .search_user(&text[a1])
-                .await
-            else {
-                return Ok(());
-            };
-            found_user
+    let (system, user): (&str, UserModel) = match args {
+        ArgsResult::Some(args, len) => {
+            let last = args[len - 1];
+
+            if let Some(link) = ParseTgLink::new(&text[last]) {
+                let Ok(found_user) = user_ind
+                    .fetch_user(link)
+                    .await
+                else {
+                    return Ok(());
+                };
+                (&text[args[0].start..last.start], found_user)
+            } else {
+                let found_user = if let Some(r) = message.reply_to_message() {
+                    // SAFETY: TBA will never return None in message.from().
+                    unsafe {
+                        r.from()
+                            .unwrap_unchecked()
+                            .into()
+                    }
+                } else if message
+                    .business_connection_id()
+                    .is_some()
+                {
+                    message.chat().into()
+                } else {
+                    return Ok(());
+                };
+                (&text[args[0].start..last.end], found_user)
+            }
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            let found_user = if let Some(r) = message.reply_to_message() {
                 r.from()
                     .unwrap_unchecked()
                     .into()
@@ -251,13 +271,48 @@ async fn delete_core(
                 message.chat().into()
             } else {
                 return Ok(());
-            }
+            };
+
+            ("", found_user)
         },
         ArgsResult::Unk => return Ok(()),
     };
 
-    // убрать takeaway: bool, сделать на уровне парсинга. Смотреть в конце system
-    // сделать массовое удаление из баз, как у вноса
+    let is_agent = false;
+
+    let deny = !is_agent as u8;
+    let mut f = 0u8;
+    let mut key = 1u32;
+
+    for b in system
+        .bytes()
+        .chain(Some(b' '))
+    {
+        if b & 0xC0 == 0x80 {
+            key = key << 5 | (b & 0x1F) as u32;
+        } else if b == b' ' {
+            if key != 1 {
+                if f & 8 != 0 {
+                    return Ok(());
+                }
+                f |= match key {
+                    SCAM => 1,
+                    IGNOR => 2,
+                    TAKEAWAY => 8,
+                    _ => return Ok(()),
+                };
+                if f & deny != 0 {
+                    return Ok(());
+                }
+                key = 1;
+            }
+        } else if b | 1 != 0xD1 {
+            return Ok(());
+        }
+    }
+
+    let takeaway = f & 8 == 0;
+    let functions = (f & 3 | 4) as i16;
 
     let Ok(Some(row)) = db
         .query_one_raw(raw_sql!(
@@ -267,7 +322,7 @@ async fn delete_core(
                 DELETE FROM a3
                 WHERE user_ids = {user.ids}
                     AND function BETWEEN 0 AND 2
-                    AND (4::smallint & (1 << function)) != 0
+                    AND ({functions}::smallint & (1 << function)) != 0
                 RETURNING function, reason
             ),
             ins AS (
@@ -285,7 +340,7 @@ async fn delete_core(
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} <a href='{1}'>{2}</a> не был вынесен из баз.",
-            smail_pensil(true),
+            smail_warning(true),
             user.link(),
             user.full_name(),
         )))
@@ -347,27 +402,11 @@ async fn delete_core(
     Ok(())
 }
 
-pub async fn delete(
-    bot: Bot,
-    message: Message,
-    db: Extension<DbConn>,
-    result: Extension<CommandResult>,
-) -> HandlerResult<()> {
-    delete_core(bot, message, db, result, true).await
-}
-
-pub async fn delete_takeaway(
-    bot: Bot,
-    message: Message,
-    db: Extension<DbConn>,
-    result: Extension<CommandResult>,
-) -> HandlerResult<()> {
-    delete_core(bot, message, db, result, false).await
-}
-
+const KICK: u32 = 1 << 15 | 0x1A << 10 | 0x18 << 5 | 0x1A;
 const SCAM: u32 = 1 << 20 | 0x01 << 15 | 0x1A << 10 | 0x10 << 5 | 0x1C;
 const IGNOR: u32 = 1 << 25 | 0x18 << 20 | 0x13 << 15 | 0x1D << 10 | 0x1E << 5;
-const KICK: u32 = 1 << 15 | 0x1A << 10 | 0x18 << 5 | 0x1A;
+const TAKEAWAY: u32 =
+    1 << 30 | 0x1E << 25 | 0x08 << 20 | 0x18 << 15 | 0x11 << 10 | 0x1A << 5 | 0x10;
 
 static PLACES: [&str; 8] = [
     "<no_PLACES>", // чтобы сломать HTML

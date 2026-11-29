@@ -49,8 +49,6 @@ pub fn routers() -> Router {
                 Handler::new(scam::add).filter(Command::one("+скам").no_prefix()),
                 Handler::new(scam::delete).filter(Command::one("-скам").no_prefix()),
                 Handler::new(spam::add).filter(Command::many(&["+ас", "+спам"]).no_prefix()),
-                Handler::new(spam::delete_takeaway)
-                    .filter(Command::many(&["-ас ошибка", "-спам ошибка"]).no_prefix()),
                 Handler::new(spam::delete).filter(Command::many(&["-ас", "-спам"]).no_prefix()),
                 Handler::new(takeaway::delete_spam).filter(
                     Command::many(&["-вынос ас", "-вынос спам", "-вынос антиспам"]).no_prefix(),
@@ -83,9 +81,8 @@ pub fn routers() -> Router {
                 Handler::new(ignore::delete).filter(Command::one("-игнор")),
                 Handler::new(scam::add).filter(Command::one("+скам")),
                 Handler::new(scam::delete).filter(Command::one("-скам")),
-                Handler::new(spam::add).filter(Command::one("+ас")),
-                Handler::new(spam::delete_takeaway).filter(Command::one("-ас ошибка")),
-                Handler::new(spam::delete).filter(Command::one("-ас")),
+                Handler::new(spam::add).filter(Command::many(&["+ас", "+спам"])),
+                Handler::new(spam::delete).filter(Command::many(&["-ас", "-спам"])),
                 Handler::new(takeaway::delete_spam).filter(Command::many(&[
                     "-вынос ас",
                     "-вынос спам",

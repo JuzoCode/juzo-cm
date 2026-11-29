@@ -1,5 +1,5 @@
 use juzo_core::{
-    common::emojis::{smail_cross, smail_pensil, smail_tick},
+    common::emojis::{smail_cross, smail_pensil, smail_tick, smail_warning},
     db::agent::{agent, prelude::Agent},
 };
 use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, raw_sql};
@@ -63,7 +63,7 @@ async fn _verified(
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} Статус доверенного чата не был изменён.",
-            smail_pensil(true)
+            smail_warning(true)
         )))
         .await?;
         return Ok(());
