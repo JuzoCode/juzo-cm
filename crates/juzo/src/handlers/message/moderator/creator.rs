@@ -54,13 +54,13 @@ pub async fn repair(
     let (user_ids, full_name, link, gender) = if let Ok(Some(row)) = row {
         unsafe {
             (
-                row.try_get::<i64>("", "owner_ids")
+                row.try_get_by_index::<i64>(0)
                     .unwrap_unchecked(),
-                row.try_get::<String>("", "full_name")
+                row.try_get_by_index::<String>(1)
                     .unwrap_unchecked(),
-                row.try_get::<String>("", "link")
+                row.try_get_by_index::<String>(2)
                     .unwrap_unchecked(),
-                row.try_get::<i16>("", "gender")
+                row.try_get_by_index::<i16>(3)
                     .unwrap_unchecked(),
             )
         }

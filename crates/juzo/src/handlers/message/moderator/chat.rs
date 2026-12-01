@@ -3,7 +3,7 @@ use core::intrinsics::unreachable;
 use juzo_core::{
     application::JuzoBonus,
     common::{
-        emojis::{smail_pensil, smail_sweets, smail_tick, smail_warning},
+        emojis::{smail_sweets, smail_tick, smail_warning},
         inflection::plur_sweets,
     },
     db::user::prelude::UserBalance,

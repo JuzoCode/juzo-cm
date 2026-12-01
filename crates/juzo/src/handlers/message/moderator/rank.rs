@@ -31,7 +31,7 @@ async fn up_core(
     let chat_ids = arch.chat_ids;
 
     let (value, user): (u8, UserModel) = match args {
-        ArgsResult::Some([a1, _], 1) => unsafe {
+        ArgsResult::Some([a1, ..], 1) => unsafe {
             if let Some(link) = ParseTgLink::new(&text[a1]) {
                 let Ok(found_user) = user_ind
                     .fetch_user(link)
@@ -202,7 +202,7 @@ async fn up_core(
     };
 
     let affected = unsafe {
-        row.try_get::<i16>("", "affected")
+        row.try_get_by_index::<i16>(0)
             .unwrap_unchecked()
     };
 
@@ -299,7 +299,7 @@ pub async fn down(
     let chat_ids = arch.chat_ids;
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -390,7 +390,7 @@ pub async fn down(
     };
 
     let affected = unsafe {
-        row.try_get::<i16>("", "affected")
+        row.try_get_by_index::<i16>(0)
             .unwrap_unchecked()
     };
 
@@ -446,7 +446,7 @@ pub async fn remove(
     let chat_ids = arch.chat_ids;
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -530,7 +530,7 @@ pub async fn remove(
     };
 
     let affected = unsafe {
-        row.try_get::<bool>("", "affected")
+        row.try_get_by_index::<bool>(0)
             .unwrap_unchecked()
     };
 

@@ -1,6 +1,6 @@
 #[cfg(debug_assertions)]
 use juzo_core::filters::Attach;
-use juzo_core::filters::{Command, FloodKind, FloodType, FloodWait};
+use juzo_core::filters::{Command, FloodKind, FloodWait};
 use telers::{Filter, Router, enums, event::telegram::Handler, filters::ChatType};
 
 mod anketa;
@@ -24,10 +24,9 @@ pub fn routers() -> Router {
         .on_message(|observer| {
             observer.registers([
                 #[cfg(debug_assertions)]
-                Handler::new(bonus_buy::buy_vip).filter(Command::one("купить вип").no_prefix()),
+                Handler::new(bonus_buy::vip).filter(Command::one("купить вип").no_prefix()),
                 #[cfg(debug_assertions)]
-                Handler::new(bonus_buy::buy_premium)
-                    .filter(Command::one("купить премиум").no_prefix()),
+                Handler::new(bonus_buy::premium).filter(Command::one("купить премиум").no_prefix()),
                 Handler::new(gender::edit).filter(Command::many(&["мой пол", "+пол"]).no_prefix()),
                 Handler::new(bag::edit_show_false).filter(Command::one("-мешок").no_prefix()),
                 Handler::new(bag::edit_show_true).filter(Command::one("+мешок").no_prefix()),
@@ -35,18 +34,10 @@ pub fn routers() -> Router {
                 Handler::new(anketa::edit_show_true).filter(Command::one("+анкета").no_prefix()),
                 Handler::new(anketa::my_show)
                     .filter(Command::one("моя анкета").no_prefix())
-                    .filter(
-                        FloodWait::new(FloodKind::Anketa, FloodType::User)
-                            .limit(1)
-                            .second(30),
-                    ),
+                    .filter(FloodWait::user(FloodKind::Anketa).second(30)),
                 Handler::new(anketa::show)
                     .filter(Command::one("анкета").no_prefix())
-                    .filter(
-                        FloodWait::new(FloodKind::Anketa, FloodType::User)
-                            .limit(1)
-                            .second(30),
-                    ),
+                    .filter(FloodWait::user(FloodKind::Anketa).second(30)),
                 Handler::new(anketa::first_appearance)
                     .filter(Command::many(&["рег", "регистрация"]).no_prefix()),
                 Handler::new(start::yes)
@@ -64,11 +55,7 @@ pub fn routers() -> Router {
                 #[cfg(debug_assertions)]
                 Handler::new(trade::book)
                     .filter(Command::one("биржа").no_prefix())
-                    .filter(
-                        FloodWait::new(FloodKind::OrderBook, FloodType::Chat)
-                            .limit(1)
-                            .second(60),
-                    ),
+                    .filter(FloodWait::chat(FloodKind::OrderBook).second(60)),
                 Handler::new(convey::score)
                     .filter(Command::many(&["передать од", "перевести од"]).no_prefix()),
                 Handler::new(convey::sweets)
@@ -110,18 +97,10 @@ pub fn routers() -> Router {
                 Handler::new(test::time_sms).filter(Command::one("смс время")),
                 Handler::new(anketa::my_show)
                     .filter(Command::one("моя анкета"))
-                    .filter(
-                        FloodWait::new(FloodKind::Anketa, FloodType::User)
-                            .limit(1)
-                            .second(30),
-                    ),
+                    .filter(FloodWait::user(FloodKind::Anketa).second(30)),
                 Handler::new(anketa::show)
                     .filter(Command::one("анкета"))
-                    .filter(
-                        FloodWait::new(FloodKind::Anketa, FloodType::User)
-                            .limit(1)
-                            .second(30),
-                    ),
+                    .filter(FloodWait::user(FloodKind::Anketa).second(30)),
                 Handler::new(bag::my_show).filter(Command::one("мой мешок")),
                 Handler::new(bag::show).filter(Command::one("мешок")),
             ])

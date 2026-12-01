@@ -1,12 +1,9 @@
 use juzo_core::{
-    application::{UserIds, UserIndex, UserModel},
+    application::{JuzoAgent, UserIds, UserIndex, UserModel},
     common::emojis::{smail_pensil, smail_tick, smail_warning},
-    db::agent::{
-        BlockFunc, agent,
-        prelude::{Agent, BlockSystem},
-    },
+    db::agent::{BlockFunc, prelude::BlockSystem},
 };
-use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, raw_sql};
+use sea_orm::{ConnectionTrait, EntityTrait, raw_sql};
 use telers::{methods::SendMessage, types::ReplyParameters};
 
 use super::super::*;
@@ -26,11 +23,10 @@ pub async fn add(
     .id
     .into();
 
-    let Ok(Some((true, true))) = Agent::find_by_id(my_ids)
-        .select_only()
-        .columns([agent::Column::Agent, agent::Column::Spam])
-        .into_tuple::<(bool, bool)>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_agent()
+        .is_spam()
         .await
     else {
         return Ok(());
@@ -49,7 +45,7 @@ pub async fn add(
     let comment = &text[result.first_line];
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -137,11 +133,10 @@ pub async fn delete(
     }
     .id;
 
-    let Ok(Some((true, true))) = Agent::find_by_id(my_ids)
-        .select_only()
-        .columns([agent::Column::Agent, agent::Column::Spam])
-        .into_tuple::<(bool, bool)>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_agent()
+        .is_spam()
         .await
     else {
         return Ok(());
@@ -159,7 +154,7 @@ pub async fn delete(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await

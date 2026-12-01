@@ -30,7 +30,7 @@ async fn buy_core<'a>(
             };
             Some((value, found_user))
         }
-        ArgsResult::Some([a1, _], 1) => unsafe {
+        ArgsResult::Some([a1, ..], 1) => unsafe {
             if let Some(link) = ParseTgLink::new(&text[a1]) {
                 let Ok(found_user) = user_ind
                     .fetch_user(link)
@@ -88,7 +88,7 @@ async fn buy_core<'a>(
     }
 }
 
-pub async fn buy_premium(
+pub async fn premium(
     bot: Bot,
     message: Message,
     Extension(db): Extension<DbConn>,
@@ -114,7 +114,7 @@ pub async fn buy_premium(
     Ok(())
 }
 
-pub async fn buy_vip(
+pub async fn vip(
     bot: Bot,
     message: Message,
     Extension(db): Extension<DbConn>,

@@ -55,10 +55,10 @@ pub async fn yes(
 
     let (is_moder, reason) = unsafe {
         (
-            row.try_get::<i16>("", "my_rank")
+            row.try_get_by_index::<i16>(0)
                 .unwrap_unchecked()
                 > 0,
-            row.try_get::<String>("", "reason")
+            row.try_get_by_index::<String>(1)
                 .unwrap_unchecked(),
         )
     };

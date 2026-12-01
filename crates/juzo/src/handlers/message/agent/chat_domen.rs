@@ -1,8 +1,4 @@
-use juzo_core::{
-    common::emojis::smail_tick,
-    db::agent::{agent, prelude::Agent},
-};
-use sea_orm::{EntityTrait, QuerySelect};
+use juzo_core::{application::JuzoAgent, common::emojis::smail_tick};
 use telers::methods::SendMessage;
 
 use super::super::*;
@@ -25,11 +21,9 @@ pub async fn edit(
     }
     .id;
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Agent)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_agent()
         .await
     else {
         return Ok(());

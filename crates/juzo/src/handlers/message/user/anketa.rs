@@ -44,7 +44,7 @@ async fn show_core(
         let args = result.args::<1>(text);
 
         user = match args {
-            ArgsResult::Some([a1], _) => {
+            ArgsResult::Some([a1], ..) => {
                 let Ok(found_user) = user_ind
                     .search_user(&text[a1])
                     .await
@@ -123,13 +123,13 @@ async fn show_core(
 
     let (show, gender, added, brith) = unsafe {
         (
-            row.try_get::<bool>("", "show")
+            row.try_get_by_index::<bool>(0)
                 .unwrap_unchecked(),
-            row.try_get::<i16>("", "gender")
+            row.try_get_by_index::<i16>(1)
                 .unwrap_unchecked(),
-            row.try_get::<i64>("", "added")
+            row.try_get_by_index::<i64>(2)
                 .unwrap_unchecked(),
-            row.try_get::<String>("", "brith")
+            row.try_get_by_index::<String>(3)
                 .unwrap_unchecked(),
         )
     };
@@ -235,7 +235,7 @@ pub async fn first_appearance(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await

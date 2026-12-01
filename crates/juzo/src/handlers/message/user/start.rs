@@ -67,8 +67,8 @@ pub async fn yes(
 
     for row in rows {
         let (Ok(full_name), Ok(link)) = (
-            row.try_get::<String>("", "full_name"),
-            row.try_get::<String>("", "link"),
+            row.try_get_by_index::<String>(0),
+            row.try_get_by_index::<String>(1),
         ) else {
             continue;
         };
@@ -151,8 +151,8 @@ pub async fn help(
 
     for row in rows {
         let (Ok(full_name), Ok(link)) = (
-            row.try_get::<String>("", "full_name"),
-            row.try_get::<String>("", "link"),
+            row.try_get_by_index::<String>(0),
+            row.try_get_by_index::<String>(1),
         ) else {
             continue;
         };

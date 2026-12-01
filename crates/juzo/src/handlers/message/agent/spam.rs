@@ -1,10 +1,9 @@
 use juzo_core::{
-    application::{ParseTgLink, UserIds, UserIndex, UserModel},
+    application::{JuzoAgent, ParseTgLink, UserIds, UserIndex, UserModel},
     common::emojis::{smail_pensil, smail_tick, smail_warning},
-    db::agent::{agent, prelude::Agent},
     middlewares::outer::IgnoreSystem,
 };
-use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, raw_sql};
+use sea_orm::{ConnectionTrait, raw_sql};
 use telers::{methods::SendMessage, types::ReplyParameters};
 
 use super::super::*;
@@ -24,11 +23,9 @@ pub async fn add(
     .id
     .into();
 
-    let Ok(Some((is_agent, true))) = Agent::find_by_id(my_ids)
-        .select_only()
-        .columns([agent::Column::Agent, agent::Column::Spam])
-        .into_tuple::<(bool, bool)>()
-        .one(&db)
+    let Some(mask) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_spam()
         .await
     else {
         return Ok(());
@@ -110,7 +107,7 @@ pub async fn add(
         return Ok(());
     }
 
-    let deny = if is_agent { 0 } else { 5 };
+    let deny = if mask & 1 != 0 { 0 } else { 5 };
     let mut f = 0u8;
     let mut key = 1u32;
 
@@ -206,11 +203,9 @@ pub async fn delete(
     }
     .id;
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Spam)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(mask) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_spam()
         .await
     else {
         return Ok(());
@@ -278,9 +273,7 @@ pub async fn delete(
         ArgsResult::Unk => return Ok(()),
     };
 
-    let is_agent = false;
-
-    let deny = !is_agent as u8;
+    let deny = (mask & 1 == 0) as u8;
     let mut f = 0u8;
     let mut key = 1u32;
 
@@ -350,7 +343,7 @@ pub async fn delete(
 
     // SAFETY: mask is always a non-NULL smallint (COALESCE), so try_get cannot fail
     let deleted = unsafe {
-        row.try_get::<i16>("", "mask")
+        row.try_get_by_index::<i16>(0)
             .unwrap_unchecked()
     };
 

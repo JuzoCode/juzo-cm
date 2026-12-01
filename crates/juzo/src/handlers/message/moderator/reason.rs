@@ -39,7 +39,7 @@ pub async fn info(
     let chat_ids = arch.chat_ids;
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -220,7 +220,7 @@ pub async fn info_mute(
     let chat_ids = arch.chat_ids;
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -307,7 +307,7 @@ pub async fn scam(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -404,7 +404,7 @@ pub async fn _warn_list(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await

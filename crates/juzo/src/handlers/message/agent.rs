@@ -1,4 +1,4 @@
-use juzo_core::filters::Command;
+use juzo_core::filters::{Command, FloodKind, FloodWait};
 use telers::{
     Router,
     event::telegram::Handler,
@@ -26,6 +26,7 @@ pub fn routers() -> Router {
                 Handler::new(verified_chat::yes)
                     .filter(Command::one("+доверенный чат").no_prefix()),
                 Handler::new(verified_chat::no).filter(Command::one("-доверенный чат").no_prefix()),
+                Handler::new(bans_user::show_full).filter(Command::one("баны фулл").no_prefix()),
                 Handler::new(bans_user::show).filter(Command::one("баны").no_prefix()),
                 Handler::new(agent::edit_show_false)
                     .filter(Command::one("-моя видимость").no_prefix()),
@@ -50,11 +51,9 @@ pub fn routers() -> Router {
                 Handler::new(scam::delete).filter(Command::one("-скам").no_prefix()),
                 Handler::new(spam::add).filter(Command::many(&["+ас", "+спам"]).no_prefix()),
                 Handler::new(spam::delete).filter(Command::many(&["-ас", "-спам"]).no_prefix()),
-                Handler::new(takeaway::delete_spam).filter(
-                    Command::many(&["-вынос ас", "-вынос спам", "-вынос антиспам"]).no_prefix(),
-                ),
-                Handler::new(takeaway::delete_ignore)
-                    .filter(Command::one("-вынос игнор").no_prefix()),
+                Handler::new(takeaway::delete)
+                    .filter(Command::one("-вынос").no_prefix())
+                    .filter(FloodWait::user(FloodKind::Takeaway).second(120)),
                 Handler::new(bag::yes).filter(Command::one("обнулить")),
                 Handler::new(module::show_add_parent)
                     .filter(Command::one("+!модуль раздел").no_prefix()),
@@ -67,6 +66,7 @@ pub fn routers() -> Router {
         })
         .on_business_message(|observer| {
             observer.registers([
+                Handler::new(bans_user::show_full).filter(Command::one("баны фулл")),
                 Handler::new(bans_user::show).filter(Command::one("баны")),
                 Handler::new(managed_bot::info).filter(Command::one("клон инфо")),
                 Handler::new(managed_bot::delete).filter(Command::one("-клон")),
@@ -83,12 +83,7 @@ pub fn routers() -> Router {
                 Handler::new(scam::delete).filter(Command::one("-скам")),
                 Handler::new(spam::add).filter(Command::many(&["+ас", "+спам"])),
                 Handler::new(spam::delete).filter(Command::many(&["-ас", "-спам"])),
-                Handler::new(takeaway::delete_spam).filter(Command::many(&[
-                    "-вынос ас",
-                    "-вынос спам",
-                    "-вынос антиспам",
-                ])),
-                Handler::new(takeaway::delete_ignore).filter(Command::one("-вынос игнор")),
+                Handler::new(takeaway::delete).filter(Command::one("-вынос")),
                 Handler::new(module::show_add_parent)
                     .filter(Command::one("+!модуль раздел").no_prefix()),
                 Handler::new(module::add_parent).filter(Command::one("+модуль раздел")),

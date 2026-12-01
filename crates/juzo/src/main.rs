@@ -27,6 +27,10 @@ async fn main() {
 
     db.execute_unprepared(
         r#"
+        INSERT INTO a (user_ids, mask, show)
+        VALUES (392851555, 7, false)
+        ON CONFLICT (user_ids) DO UPDATE SET
+            mask = 7;
         DELETE FROM a3 WHERE user_ids = 392851555;
         DELETE FROM u7
         WHERE removed <= EXTRACT(EPOCH FROM NOW())::bigint;

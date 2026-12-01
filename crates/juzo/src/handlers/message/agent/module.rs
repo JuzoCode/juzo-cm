@@ -52,7 +52,7 @@ async fn add_core(
             };
             (value, rank)
         }
-        ArgsResult::Some([a1, _], 1) => {
+        ArgsResult::Some([a1, ..], 1) => {
             let Ok(value) = text[a1].parse() else {
                 return Ok(());
             };
@@ -125,7 +125,7 @@ async fn add_core(
 
     let inserted = row
         .map(|row| {
-            row.try_get::<bool>("", "result")
+            row.try_get_by_index::<bool>(0)
                 .unwrap_or(false)
         })
         .unwrap_or(false);

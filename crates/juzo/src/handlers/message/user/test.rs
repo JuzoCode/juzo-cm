@@ -89,14 +89,14 @@ pub async fn my_spam(
             r#"
             SELECT
                 a3.reason AS spam_reason,
-                a2.removed,
                 a2.reason AS take_reason,
                 u.full_name,
                 COALESCE(
                     'https://t.me/' || u.username,
                     'tg://openmessage/user_id=' || a2.agents_ids::text
-                ) AS link,
-                a2.count
+                    ) AS link,
+                a2.count,
+                a2.removed
             FROM (SELECT {iam.ids} AS user_ids) AS base
             LEFT JOIN (
                 SELECT
@@ -124,14 +124,14 @@ pub async fn my_spam(
     let spam_reason = antispam
         .as_ref()
         .and_then(|row| {
-            row.try_get::<String>("", "spam_reason")
+            row.try_get_by_index::<String>(0)
                 .ok()
         });
 
     let take_reason = antispam
         .as_ref()
         .and_then(|row| {
-            row.try_get::<String>("", "take_reason")
+            row.try_get_by_index::<String>(1)
                 .ok()
         });
 
@@ -162,13 +162,13 @@ pub async fn my_spam(
 
         let (full_name, link, count, unix) = unsafe {
             (
-                row.try_get::<String>("", "full_name")
+                row.try_get_by_index::<String>(2)
                     .unwrap_unchecked(),
-                row.try_get::<String>("", "link")
+                row.try_get_by_index::<String>(3)
                     .unwrap_unchecked(),
-                row.try_get::<i64>("", "count")
+                row.try_get_by_index::<i64>(4)
                     .unwrap_unchecked(),
-                row.try_get::<i64>("", "removed")
+                row.try_get_by_index::<i64>(5)
                     .unwrap_unchecked(),
             )
         };
@@ -223,7 +223,7 @@ pub async fn time_sms(
     let args = result.args::<1>(text);
 
     let (label, value, reply_to): (&str, i64, Option<&Message>) = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(value) = text[a1].parse() else {
                 return Ok(());
             };

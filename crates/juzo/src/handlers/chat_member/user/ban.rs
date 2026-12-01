@@ -58,11 +58,11 @@ pub async fn yes(
 
     let (my_rank, rank, reason) = unsafe {
         (
-            row.try_get::<i16>("", "my_rank")
+            row.try_get_by_index::<i16>(0)
                 .unwrap_unchecked(),
-            row.try_get::<i16>("", "rank")
+            row.try_get_by_index::<i16>(1)
                 .unwrap_unchecked(),
-            row.try_get::<String>("", "reason")
+            row.try_get_by_index::<String>(2)
                 .unwrap_unchecked(),
         )
     };
@@ -223,7 +223,7 @@ pub async fn no_tg(
     };
 
     let reason = unsafe {
-        row.try_get::<String>("", "reason")
+        row.try_get_by_index::<String>(0)
             .unwrap_unchecked()
     };
 

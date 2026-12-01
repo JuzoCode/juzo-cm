@@ -1,3 +1,5 @@
+use core::fmt::Write;
+
 use juzo_core::{
     application::{ParseTgLink, UserIndex, UserModel},
     common::{
@@ -200,7 +202,7 @@ pub async fn sweets(
     };
 
     let affected = row
-        .try_get::<bool>("", "affected")
+        .try_get_by_index::<bool>(0)
         .unwrap_or(false);
 
     if !affected {
@@ -212,34 +214,32 @@ pub async fn sweets(
         return Ok(());
     }
 
-    let smail_sweets = smail_sweets(true);
-    let sweets_name = plur_sweets(value);
-
     let g1 = gender!(user.gender => ["a", ""]);
     let g2 = gender!(iam.gender => ["ница", ""]);
 
     let mut text = format!(
-        "{smail_sweets} <a href='{0}'>{1}</a> получил{g1} {sweets_name}",
+        "{0} <a href='{1}'>{2}</a> получил{g1} {3}",
+        smail_sweets(true),
         user.link(),
         user.full_name(),
+        plur_sweets(value).vin(),
     );
 
-    if !comment.is_empty() {
-        text.push_str(".<blockquote expandable><b>💬 Подпись к переводу:</b> ");
-        text.push_str(comment);
-        text.push_str("</blockquote>");
-    }
-
     let mut text_send = format!(
-        "{smail_sweets} Вам перевели {sweets_name}.<blockquote expandable><b>👤 \
-         Отправитель{g2}:</b> <a href='{0}'>{1}</a>",
+        "{0} Вам перевели {1}.<blockquote expandable><b>👤 Отправитель{g2}:</b> <a \
+         href='{2}'>{3}</a>",
+        smail_sweets(true),
+        plur_sweets(value).vin(),
         iam.link(),
         iam.full_name(),
     );
 
     if !comment.is_empty() {
-        text_send.push_str("\n<b>💬 Подпись к переводу:</b> ");
-        text_send.push_str(comment);
+        let _ = write!(
+            text,
+            ".<blockquote expandable><b>💬 Подпись к переводу: </b>{comment}</blockquote>"
+        );
+        let _ = write!(text_send, "\n<b>💬 Подпись к переводу: </b>{comment}");
     }
 
     text_send.push_str("</blockquote>");
@@ -445,7 +445,7 @@ pub async fn gold(
     };
 
     let affected = row
-        .try_get::<bool>("", "affected")
+        .try_get_by_index::<bool>(0)
         .unwrap_or(false);
 
     if !affected {
@@ -465,27 +465,24 @@ pub async fn gold(
         smail_gold(true),
         user.link(),
         user.full_name(),
-        plur_gold(value)
+        plur_gold(value).vin(),
     );
-
-    if !comment.is_empty() {
-        text.push_str(".<blockquote expandable><b>💬 Подпись к переводу:</b> ");
-        text.push_str(comment);
-        text.push_str("</blockquote>");
-    }
 
     let mut text_send = format!(
         "{0} Вам перевели {1}.<blockquote expandable><b>👤 Отправитель{g2}:</b> <a \
          href='{2}'>{3}</a>",
         smail_gold(true),
-        plur_gold(value),
+        plur_gold(value).vin(),
         iam.link(),
         iam.full_name(),
     );
 
     if !comment.is_empty() {
-        text_send.push_str("\n<b>💬 Подпись к переводу:</b> ");
-        text_send.push_str(comment);
+        let _ = write!(
+            text,
+            ".<blockquote expandable><b>💬 Подпись к переводу: </b>{comment}</blockquote>"
+        );
+        let _ = write!(text_send, "\n<b>💬 Подпись к переводу: </b>{comment}");
     }
 
     text_send.push_str("</blockquote>");
@@ -692,7 +689,7 @@ pub async fn score(
     };
 
     let affected = row
-        .try_get::<bool>("", "affected")
+        .try_get_by_index::<bool>(0)
         .unwrap_or(false);
 
     if !affected {
@@ -712,27 +709,24 @@ pub async fn score(
         smail_score(true),
         user.link(),
         user.full_name(),
-        plur_score(value)
+        plur_score(value).vin(),
     );
-
-    if !comment.is_empty() {
-        text.push_str(".<blockquote expandable><b>💬 Подпись к переводу:</b> ");
-        text.push_str(comment);
-        text.push_str("</blockquote>");
-    }
 
     let mut text_send = format!(
         "{0} Вам перевели {1}.<blockquote expandable><b>👤 Отправитель{g2}:</b> <a \
          href='{2}'>{3}</a>",
         smail_score(true),
-        plur_score(value),
+        plur_score(value).vin(),
         iam.link(),
         iam.full_name(),
     );
 
     if !comment.is_empty() {
-        text_send.push_str("\n<b>💬 Подпись к переводу:</b> ");
-        text_send.push_str(comment);
+        let _ = write!(
+            text,
+            ".<blockquote expandable><b>💬 Подпись к переводу: </b>{comment}</blockquote>"
+        );
+        let _ = write!(text_send, "\n<b>💬 Подпись к переводу: </b>{comment}");
     }
 
     text_send.push_str("</blockquote>");

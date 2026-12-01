@@ -261,7 +261,7 @@ pub async fn delete(
             };
             (value, found_user)
         }
-        ArgsResult::Some([a1, _], 1) => unsafe {
+        ArgsResult::Some([a1, ..], 1) => unsafe {
             if let Some(link) = ParseTgLink::new(&text[a1]) {
                 let Ok(found_user) = user_ind
                     .fetch_user(link)
@@ -366,7 +366,7 @@ pub async fn delete(
 
     // Формально, каким образом может быть удаленный -1 варн?
     let affected = row
-        .try_get::<i32>("", "affected")
+        .try_get_by_index::<i32>(0)
         .unwrap_or(0) as u32;
 
     if affected == 0 {

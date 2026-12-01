@@ -41,7 +41,7 @@ async fn vip_core(
     let args = result.args::<1>(text);
 
     let value: u8 = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(value) = text[a1].parse() else {
                 return Ok(());
             };

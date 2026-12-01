@@ -1,9 +1,8 @@
 use juzo_core::{
-    application::{ParseTgLink, UserIds, UserIndex, UserModel},
+    application::{JuzoAgent, ParseTgLink, UserIndex, UserModel},
     common::emojis::{smail_tick, smail_warning},
-    db::agent::{agent, prelude::Agent},
 };
-use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, raw_sql};
+use sea_orm::{ConnectionTrait, raw_sql};
 use telers::methods::SendMessage;
 
 use super::super::*;
@@ -15,19 +14,16 @@ pub async fn yes(
     Extension(result): Extension<CommandResult>,
 ) -> HandlerResult<()> {
     // SAFETY: TBA will never return None in message.from().
-    let my_ids: UserIds = unsafe {
+    let my_ids = unsafe {
         message
             .from()
             .unwrap_unchecked()
     }
-    .id
-    .into();
+    .id;
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Agent)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_agent()
         .await
     else {
         return Ok(());

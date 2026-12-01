@@ -21,7 +21,7 @@ pub async fn yes(
     let args = result.args::<1>(text);
 
     let value: i64 = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(value) = text[a1].parse() else {
                 return Ok(());
             };
@@ -71,7 +71,7 @@ pub async fn no(
     let args = result.args::<1>(text);
 
     let value: i64 = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(value) = text[a1].parse() else {
                 return Ok(());
             };

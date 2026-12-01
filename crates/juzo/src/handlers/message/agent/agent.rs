@@ -1,11 +1,11 @@
 use juzo_core::{
-    application::{UserIds, UserIndex, UserModel},
+    application::{JuzoAgent, UserIds, UserIndex, UserModel},
     common::emojis::{smail_pensil, smail_tick, smail_warning},
     db::agent::{agent, prelude::Agent},
     domain::UserModelExt,
     gender,
 };
-use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, Set, raw_sql, sea_query::OnConflict};
+use sea_orm::{ConnectionTrait, EntityTrait, Set, raw_sql, sea_query::OnConflict};
 use telers::{methods::SendMessage, types::ReplyParameters};
 
 use super::super::*;
@@ -19,22 +19,23 @@ async fn add_core(
     title: &str,
 ) -> HandlerResult<()> {
     // SAFETY: TBA will never return None in message.from().
-    let my_ids = unsafe {
+    let my_ids: UserIds = unsafe {
         message
             .from()
             .unwrap_unchecked()
     }
-    .id;
+    .id
+    .into();
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::AddAgent)
-        .into_tuple::<bool>()
-        .one(&db)
-        .await
-    else {
-        return Ok(());
-    };
+    if !my_ids.is_creator_bot() {
+        let Some(_) = JuzoAgent::and(&db)
+            .user_ids(my_ids)
+            .is_add_agent()
+            .await
+        else {
+            return Ok(());
+        };
+    }
 
     let user_ind = UserIndex::new(&bot, &db);
 
@@ -48,7 +49,7 @@ async fn add_core(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -100,6 +101,8 @@ async fn add_core(
         .await?;
         return Ok(());
     };
+
+    JuzoAgent::invalidate(user.ids);
 
     if raw.rows_affected() == 0 {
         let g1 = gender!(user.gender => ["ей", "ему"]);
@@ -160,19 +163,6 @@ pub async fn add_main(
     db: Extension<DbConn>,
     result: Extension<CommandResult>,
 ) -> HandlerResult<()> {
-    // SAFETY: TBA will never return None in message.from().
-    let my_ids: UserIds = unsafe {
-        message
-            .from()
-            .unwrap_unchecked()
-    }
-    .id
-    .into();
-
-    if !my_ids.is_creator_bot() {
-        return Ok(());
-    }
-
     add_core(bot, message, db, result, 4, " для назначения").await
 }
 
@@ -185,22 +175,23 @@ async fn delete_core(
     title: &str,
 ) -> HandlerResult<()> {
     // SAFETY: TBA will never return None in message.from().
-    let my_ids = unsafe {
+    let my_ids: UserIds = unsafe {
         message
             .from()
             .unwrap_unchecked()
     }
-    .id;
+    .id
+    .into();
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::AddAgent)
-        .into_tuple::<bool>()
-        .one(&db)
-        .await
-    else {
-        return Ok(());
-    };
+    if !my_ids.is_creator_bot() {
+        let Some(_) = JuzoAgent::and(&db)
+            .user_ids(my_ids)
+            .is_add_agent()
+            .await
+        else {
+            return Ok(());
+        };
+    }
 
     let user_ind = UserIndex::new(&bot, &db);
 
@@ -214,7 +205,7 @@ async fn delete_core(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -266,6 +257,8 @@ async fn delete_core(
         return Ok(());
     };
 
+    JuzoAgent::invalidate(user.ids);
+
     if raw.rows_affected() == 0 {
         let g1 = gender!(user.gender => ["ей", "ему"]);
 
@@ -295,7 +288,7 @@ pub async fn delete(
     db: Extension<DbConn>,
     result: Extension<CommandResult>,
 ) -> HandlerResult<()> {
-    add_core(bot, message, db, result, 1, "").await
+    delete_core(bot, message, db, result, 1, "").await
 }
 
 pub async fn delete_spam(
@@ -304,7 +297,7 @@ pub async fn delete_spam(
     db: Extension<DbConn>,
     result: Extension<CommandResult>,
 ) -> HandlerResult<()> {
-    add_core(bot, message, db, result, 2, " антиспама").await
+    delete_core(bot, message, db, result, 2, " антиспама").await
 }
 
 pub async fn delete_main(
@@ -313,20 +306,7 @@ pub async fn delete_main(
     db: Extension<DbConn>,
     result: Extension<CommandResult>,
 ) -> HandlerResult<()> {
-    // SAFETY: TBA will never return None in message.from().
-    let my_ids: UserIds = unsafe {
-        message
-            .from()
-            .unwrap_unchecked()
-    }
-    .id
-    .into();
-
-    if !my_ids.is_creator_bot() {
-        return Ok(());
-    }
-
-    add_core(bot, message, db, result, 4, " для назначения").await
+    delete_core(bot, message, db, result, 4, " для назначения").await
 }
 
 async fn edit_show_core(
@@ -347,19 +327,14 @@ async fn edit_show_core(
     }
     .into();
 
-    let Ok(Some((is_agent, is_spam))) = Agent::find_by_id(iam.ids)
-        .select_only()
-        .columns([agent::Column::Agent, agent::Column::Spam])
-        .into_tuple::<(bool, bool)>()
-        .one(&db)
+    let Some(_) = JuzoAgent::or(&db)
+        .user_ids(iam.ids)
+        .is_agent()
+        .is_spam()
         .await
     else {
         return Ok(());
     };
-
-    if !is_agent && !is_spam {
-        return Ok(());
-    }
 
     let model = agent::ActiveModel {
         user_ids: Set(iam.ids),

@@ -1,16 +1,13 @@
 use core::fmt::Write;
 
 use juzo_core::{
-    application::{UserIds, UserIndex, UserModel},
+    application::{JuzoAgent, UserIds, UserIndex, UserModel},
     common::emojis::{smail_pensil, smail_tick},
-    db::{
-        agent::{agent, prelude::Agent},
-        bot::{managed, managed::ManagedInfo, prelude::ManagedBot},
-    },
+    db::bot::{managed, managed::ManagedInfo, prelude::ManagedBot},
     payloads::base::encode_token,
 };
 use sea_orm::{
-    ColumnTrait, Condition, EntityTrait, FromQueryResult, QueryFilter, QuerySelect, Set, raw_sql,
+    ColumnTrait, Condition, EntityTrait, FromQueryResult, QueryFilter, Set, raw_sql,
     sea_query::OnConflict,
 };
 use telers::{methods::SendMessage, utils::token::extract_bot_id};
@@ -31,11 +28,9 @@ pub async fn info(
     }
     .id;
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Agent)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_agent()
         .await
     else {
         return Ok(());
@@ -53,7 +48,7 @@ pub async fn info(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -163,7 +158,7 @@ pub async fn set_official(
             .or_else(|| message.caption())
             .unwrap_unchecked()
     };
-    let ArgsResult::Some([a1], _) = result.args::<1>(text) else {
+    let ArgsResult::Some([a1], ..) = result.args::<1>(text) else {
         return Ok(());
     };
 
@@ -228,11 +223,9 @@ pub async fn delete(
     .id
     .into();
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Agent)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_agent()
         .await
     else {
         return Ok(());
@@ -250,7 +243,7 @@ pub async fn delete(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -325,15 +318,14 @@ pub async fn _changing_creator(
     }
     .id;
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Agent)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_agent()
         .await
     else {
         return Ok(());
     };
+
     let user_ind = UserIndex::new(&bot, &db);
 
     // SAFETY: The Command filter will not allow processing of a "None" value.
@@ -348,7 +340,7 @@ pub async fn _changing_creator(
     // тут два аргумента [a1: пользователь, a2: бот] или [a1: бот] и реплай бот
 
     let user: UserModel = match args {
-        ArgsResult::Some([_a1, a2], 2) => {
+        ArgsResult::Some([_, a2], 2) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a2])
                 .await
@@ -357,7 +349,7 @@ pub async fn _changing_creator(
             };
             found_user
         }
-        ArgsResult::Some([a1, _], 1) => {
+        ArgsResult::Some([a1, ..], 1) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await

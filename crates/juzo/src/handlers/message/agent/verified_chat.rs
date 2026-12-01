@@ -1,13 +1,13 @@
 use juzo_core::{
-    common::emojis::{smail_cross, smail_pensil, smail_tick, smail_warning},
-    db::agent::{agent, prelude::Agent},
+    application::JuzoAgent,
+    common::emojis::{smail_cross, smail_tick, smail_warning},
 };
-use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, raw_sql};
+use sea_orm::{ConnectionTrait, raw_sql};
 use telers::methods::SendMessage;
 
 use super::super::*;
 
-async fn _verified(
+async fn verified_core(
     bot: Bot,
     message: Message,
     Extension(db): Extension<DbConn>,
@@ -26,11 +26,9 @@ async fn _verified(
     }
     .id;
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Agent)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_agent()
         .await
     else {
         return Ok(());
@@ -92,7 +90,7 @@ pub async fn yes(
     db: Extension<DbConn>,
     result: Extension<CommandResult>,
 ) -> HandlerResult<()> {
-    _verified(bot, message, db, result, true).await
+    verified_core(bot, message, db, result, true).await
 }
 
 pub async fn no(
@@ -101,5 +99,5 @@ pub async fn no(
     db: Extension<DbConn>,
     result: Extension<CommandResult>,
 ) -> HandlerResult<()> {
-    _verified(bot, message, db, result, false).await
+    verified_core(bot, message, db, result, false).await
 }

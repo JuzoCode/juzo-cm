@@ -38,7 +38,7 @@ pub async fn yes(
             .or_else(|| message.caption())
             .unwrap_unchecked()
     };
-    let ArgsResult::Some([a1], _) = result.args::<1>(text) else {
+    let ArgsResult::Some([a1], ..) = result.args::<1>(text) else {
         return Ok(());
     };
 

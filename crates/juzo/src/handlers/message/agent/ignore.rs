@@ -1,10 +1,9 @@
 use juzo_core::{
-    application::{UserIds, UserIndex, UserModel},
+    application::{JuzoAgent, UserIds, UserIndex, UserModel},
     common::emojis::{smail_pensil, smail_tick, smail_warning},
-    db::agent::{agent, prelude::Agent},
     middlewares::outer::IgnoreSystem,
 };
-use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, raw_sql};
+use sea_orm::{ConnectionTrait, raw_sql};
 use telers::{methods::SendMessage, types::ReplyParameters};
 
 use super::super::*;
@@ -24,11 +23,9 @@ pub async fn add(
     .id
     .into();
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Spam)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_spam()
         .await
     else {
         return Ok(());
@@ -47,7 +44,7 @@ pub async fn add(
     let comment = &text[result.first_line];
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -148,11 +145,9 @@ async fn delete_core(
     }
     .id;
 
-    let Ok(Some(true)) = Agent::find_by_id(my_ids)
-        .select_only()
-        .column(agent::Column::Spam)
-        .into_tuple::<bool>()
-        .one(&db)
+    let Some(_) = JuzoAgent::and(&db)
+        .user_ids(my_ids)
+        .is_spam()
         .await
     else {
         return Ok(());
@@ -170,7 +165,7 @@ async fn delete_core(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -232,7 +227,7 @@ async fn delete_core(
 
     // SAFETY: EXISTS always returns a non-NULL bool, so try_get cannot fail
     let deleted = unsafe {
-        row.try_get::<bool>("", "deleted")
+        row.try_get_by_index::<bool>(0)
             .unwrap_unchecked()
     };
 

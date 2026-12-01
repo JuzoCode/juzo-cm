@@ -62,7 +62,7 @@ async fn show_core(
         let args = result.args::<1>(text);
 
         user = match args {
-            ArgsResult::Some([a1], _) => {
+            ArgsResult::Some([a1], ..) => {
                 let Ok(found_user) = user_ind
                     .search_user(&text[a1])
                     .await

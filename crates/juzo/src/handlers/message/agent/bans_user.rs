@@ -2,11 +2,10 @@ use core::{fmt::Write, intrinsics::unreachable};
 
 use chrono::{Local, TimeZone};
 use juzo_core::{
-    application::{UserIndex, UserModel},
+    application::{JuzoAgent, UserIndex, UserModel},
     common::inflection::plur_mark,
-    db::agent::{agent, prelude::Agent},
 };
-use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, raw_sql};
+use sea_orm::{ConnectionTrait, raw_sql};
 use telers::methods::SendMessage;
 
 use super::super::*;
@@ -26,17 +25,16 @@ async fn show_core(
     }
     .id;
 
-    let Ok(Some((is_agent, is_spam))) = Agent::find_by_id(my_ids)
-        .select_only()
-        .columns([agent::Column::Agent, agent::Column::Spam])
-        .into_tuple::<(bool, bool)>()
-        .one(&db)
+    let Some(mask) = JuzoAgent::or(&db)
+        .user_ids(my_ids)
+        .is_agent()
+        .is_spam()
         .await
     else {
         return Ok(());
     };
 
-    if !is_agent && (!is_spam || full) {
+    if mask & 1 == 0 && full {
         return Ok(());
     }
 
@@ -52,7 +50,7 @@ async fn show_core(
     let args = result.args::<1>(text);
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -157,19 +155,19 @@ async fn show_core(
     );
 
     for row in &rows {
-        let (function, full_name, link, count, unix, reason) = unsafe {
+        let (full_name, link, unix, count, reason, function) = unsafe {
             (
-                row.try_get::<i16>("", "function")
+                row.try_get_by_index::<String>(0)
                     .unwrap_unchecked(),
-                row.try_get::<String>("", "full_name")
+                row.try_get_by_index::<String>(1)
                     .unwrap_unchecked(),
-                row.try_get::<String>("", "link")
+                row.try_get_by_index::<i64>(2)
                     .unwrap_unchecked(),
-                row.try_get::<i64>("", "count")
+                row.try_get_by_index::<i64>(3)
                     .unwrap_unchecked(),
-                row.try_get::<i64>("", "removed")
+                row.try_get_by_index::<String>(4)
                     .unwrap_unchecked(),
-                row.try_get::<String>("", "reason")
+                row.try_get_by_index::<i16>(5)
                     .unwrap_unchecked(),
             )
         };
@@ -208,22 +206,22 @@ async fn show_core(
     }
 
     for block in &blocks {
-        let (function, full_name, link, added, reason) = unsafe {
+        let (full_name, link, added, reason, function) = unsafe {
             (
                 block
-                    .try_get::<i16>("", "function")
+                    .try_get_by_index::<String>(0)
                     .unwrap_unchecked(),
                 block
-                    .try_get::<String>("", "full_name")
+                    .try_get_by_index::<String>(1)
                     .unwrap_unchecked(),
                 block
-                    .try_get::<String>("", "link")
+                    .try_get_by_index::<i64>(2)
                     .unwrap_unchecked(),
                 block
-                    .try_get::<i64>("", "added")
+                    .try_get_by_index::<String>(3)
                     .unwrap_unchecked(),
                 block
-                    .try_get::<String>("", "reason")
+                    .try_get_by_index::<i16>(4)
                     .unwrap_unchecked(),
             )
         };
@@ -265,4 +263,13 @@ pub async fn show(
     result: Extension<CommandResult>,
 ) -> HandlerResult<()> {
     show_core(bot, message, db, result, false).await
+}
+
+pub async fn show_full(
+    bot: Bot,
+    message: Message,
+    db: Extension<DbConn>,
+    result: Extension<CommandResult>,
+) -> HandlerResult<()> {
+    show_core(bot, message, db, result, true).await
 }

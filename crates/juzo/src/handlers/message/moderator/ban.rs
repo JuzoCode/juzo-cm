@@ -301,7 +301,7 @@ pub async fn no(
     let chat_ids = arch.chat_ids.0;
 
     let user: UserModel = match args {
-        ArgsResult::Some([a1], _) => {
+        ArgsResult::Some([a1], ..) => {
             let Ok(found_user) = user_ind
                 .search_user(&text[a1])
                 .await
@@ -389,7 +389,7 @@ pub async fn no(
     };
 
     let affected = row
-        .try_get::<i32>("", "affected")
+        .try_get_by_index::<i32>(0)
         .unwrap_or(0);
 
     if affected == 0 {

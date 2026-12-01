@@ -1,4 +1,4 @@
-use juzo_core::filters::{Attach, Command, FloodKind, FloodType, FloodWait};
+use juzo_core::filters::{Attach, Command, FloodKind, FloodWait};
 use telers::{Filter, Router, enums, event::telegram::Handler, filters::ChatType};
 
 mod ban;
@@ -28,11 +28,7 @@ pub fn routers() -> Router {
                 Handler::new(chat::update)
                     .filter(Command::one("обновить чат").no_prefix())
                     .filter(ChatType::one(enums::ChatType::Supergroup))
-                    .filter(
-                        FloodWait::new(FloodKind::UpdateChat, FloodType::Chat)
-                            .limit(1)
-                            .second(900),
-                    ),
+                    .filter(FloodWait::chat(FloodKind::UpdateChat).second(900)),
                 Handler::new(spam::yes)
                     .filter(
                         Command::many(&["+джузо спам", "+джузо ас", "+джузо антиспам"]).no_prefix(),
