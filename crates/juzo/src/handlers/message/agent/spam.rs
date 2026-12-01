@@ -307,6 +307,10 @@ pub async fn delete(
     let takeaway = f & 8 == 0;
     let functions = (f & 3 | 4) as i16;
 
+    if functions & 2 != 0 {
+        IgnoreSystem::edit(user.ids, false);
+    }
+
     let Ok(Some(row)) = db
         .query_one_raw(raw_sql!(
             Postgres,
