@@ -2,7 +2,7 @@ use core::fmt::Write;
 
 use chrono::Utc;
 use juzo_core::{
-    application::{UserIndex, UserModel},
+    application::{JuzoAgent, UserIndex, UserModel},
     common::emojis::{smail_cross, smail_pensil, smail_tick},
     db::user::{anketa, prelude::UserAnketa},
     domain::TimeFormatted,
@@ -147,19 +147,35 @@ async fn show_core(
 
     let mut text = if user.ids.0 < 0 {
         format!(
-            "<b>Это <a href='{0}'>{1}</a></b>\n🆔 <code>@_{2}</code>\n\n",
+            "<b>Это <a href='{0}'>{1}</a></b>\n🆔 <code>@_{2}</code>",
             user.link(),
             user.full_name(),
             user.ids
         )
     } else {
         format!(
-            "<b>Это <a href='{0}'>{1}</a></b>\n🆔 <code>@{2}</code>\n\n",
+            "<b>Это <a href='{0}'>{1}</a></b>\n🆔 <code>@{2}</code>",
             user.link(),
             user.full_name(),
             user.ids
         )
     };
+
+    if let Some(_) = JuzoAgent::or(&db)
+        .user_ids(my_ids)
+        .is_add_agent()
+        .is_agent()
+        .is_spam()
+        .await
+    {
+        text.push_str(gender!(gender => [
+            "\n👩‍💻 Агент поддержки",
+            "\n👨‍💻 Агент поддержки",
+            "\n🧑‍💻 Агент поддержки",
+        ]));
+    }
+
+    text.push_str("\n\n");
 
     if added <= 0 {
         text.push_str("🗓 <b>Во вселенной Джузо</b> не существует");
