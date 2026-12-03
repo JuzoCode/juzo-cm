@@ -88,6 +88,7 @@ async fn show_core(
         };
     }
 
+    let bare_ids = user.ids.0;
     // SAFETY: TBA will never return None in message.from().
     let my_ids = unsafe {
         message
@@ -108,7 +109,7 @@ async fn show_core(
             FROM u
             LEFT JOIN u1
                 ON u1.user_ids = u.user_ids
-            WHERE u.user_ids = {user.ids}
+            WHERE u.user_ids = {bare_ids}
             "#
         ))
         .await
@@ -134,7 +135,7 @@ async fn show_core(
         )
     };
 
-    UserModel::edit_gender(user.ids, gender);
+    UserModel::edit_gender(bare_ids, gender);
 
     if !show {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
@@ -145,21 +146,11 @@ async fn show_core(
         return Ok(());
     }
 
-    let mut text = if user.ids.0 < 0 {
-        format!(
-            "<b>Это <a href='{0}'>{1}</a></b>\n🆔 <code>@_{2}</code>",
-            user.link(),
-            user.full_name(),
-            user.ids
-        )
-    } else {
-        format!(
-            "<b>Это <a href='{0}'>{1}</a></b>\n🆔 <code>@{2}</code>",
-            user.link(),
-            user.full_name(),
-            user.ids
-        )
-    };
+    let mut text = format!(
+        "<b>Это <a href='{0}'>{1}</a></b>",
+        user.link(),
+        user.full_name(),
+    );
 
     if let Some(_) = JuzoAgent::or(&db)
         .user_ids(my_ids)
@@ -169,11 +160,17 @@ async fn show_core(
         .await
     {
         text.push_str(gender!(gender => [
-            "\n👩‍💻 Агент поддержки",
-            "\n👨‍💻 Агент поддержки",
-            "\n🧑‍💻 Агент поддержки",
+            "\n<b>👩‍💻 Агент поддержки Джузо</b>",
+            "\n<b>👨‍💻 Агент поддержки Джузо</b>",
+            "\n<b>🧑‍💻 Агент поддержки Джузо</b>",
         ]));
     }
+
+    if bare_ids < 0 {
+        let _ = write!(text, "\n🆔 <code>@_{0}</code>", -bare_ids);
+    } else {
+        let _ = write!(text, "\n🆔 <code>@{0}</code>", bare_ids);
+    };
 
     text.push_str("\n\n");
 
