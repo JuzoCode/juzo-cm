@@ -153,7 +153,7 @@ async fn show_core(
     );
 
     if let Some(_) = JuzoAgent::or(&db)
-        .user_ids(my_ids)
+        .user_ids(bare_ids)
         .is_add_agent()
         .is_agent()
         .is_spam()
