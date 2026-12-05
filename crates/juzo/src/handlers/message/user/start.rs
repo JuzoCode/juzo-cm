@@ -85,20 +85,23 @@ pub async fn yes(
         "\n\n\
          <tg-emoji emoji-id='5431736674147114227'>🗂</tg-emoji> Список всех команд \
          <a href='https://teletype.in/@juzo_cm/commands'>с их описанием</a>.\n\
-         <tg-emoji emoji-id='5258513401784573443'>👥</tg-emoji> Официальный \
+         <tg-emoji emoji-id='5233655234881960585'>👥</tg-emoji> Официальный \
          <a href='https://juzo_cm_chat.t.me'>чат поддержки бота</a>.\n\
-         <tg-emoji emoji-id='5260268501515377807'>📢</tg-emoji> <a href='https://juzo_cm.t.me'>Канал</a> \
+         <tg-emoji emoji-id='5233686845841256733'>📢</tg-emoji> <a href='https://juzo_cm.t.me'>Канал</a> \
          с важными новостями.\n\
-         <tg-emoji emoji-id='5373098009640836781'>📚</tg-emoji> <a href='https://juzosup.t.me'>Канал</a> \
+         <tg-emoji emoji-id='5233471539130705049'>📚</tg-emoji> <a href='https://juzosup.t.me'>Канал</a> \
          с полезными статьями.",
     );
 
     bot.send(
         JuzoAnswer::<SendMessage>::to(&message)
             .text(text)
-            .reply_markup(InlineKeyboardMarkup::new([[InlineKeyboardButton::new("Добавить меня в чат").url(
-        format!("https://t.me/{username}?startgroup=juzo&admin=change_info+restrict_members+delete_messages+pin_messages+invite_users"),
-    )]])),
+            .reply_markup(InlineKeyboardMarkup::new([[InlineKeyboardButton::new(
+                "Добавить меня в чат",
+            )
+            .url(format!(
+                "https://t.me/{username}?startgroup=juzo&admin=change_info+restrict_members+delete_messages+pin_messages+invite_users"
+            ))]])),
     )
     .await?;
 
@@ -169,11 +172,11 @@ pub async fn help(
         "\n\n\
          <tg-emoji emoji-id='5431736674147114227'>🗂</tg-emoji> Список всех команд \
          <a href='https://teletype.in/@juzo_cm/commands'>с их описанием</a>.\n\
-         <tg-emoji emoji-id='5258513401784573443'>👥</tg-emoji> Официальный \
+         <tg-emoji emoji-id='5233655234881960585'>👥</tg-emoji> Официальный \
          <a href='https://juzo_cm_chat.t.me'>чат поддержки бота</a>.\n\
-         <tg-emoji emoji-id='5260268501515377807'>📢</tg-emoji> <a href='https://juzo_cm.t.me'>Канал</a> \
+         <tg-emoji emoji-id='5233686845841256733'>📢</tg-emoji> <a href='https://juzo_cm.t.me'>Канал</a> \
          с важными новостями.\n\
-         <tg-emoji emoji-id='5373098009640836781'>📚</tg-emoji> <a href='https://juzosup.t.me'>Канал</a> \
+         <tg-emoji emoji-id='5233471539130705049'>📚</tg-emoji> <a href='https://juzosup.t.me'>Канал</a> \
          с полезными статьями.",
     );
 

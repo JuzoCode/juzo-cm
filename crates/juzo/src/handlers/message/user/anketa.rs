@@ -190,7 +190,11 @@ async fn show_core(
     if gender == 3 {
         text.push_str("\n👨 <b>Пол:</b> не указан")
     } else {
-        let (g1, g2) = gender!(gender => [("👩", "женский"), ("👨", "мужской"), ("👨", "другой")]);
+        let (g1, g2) = gender!(gender => [
+            ("👩", "женский"),
+            ("👨", "мужской"),
+            ("👨", "другой"),
+        ]);
 
         let _ = write!(text, "\n{g1} <b>Пол:</b> {g2}");
     }
@@ -277,6 +281,7 @@ pub async fn first_appearance(
         },
         ArgsResult::Unk => return Ok(()),
     };
+
     if message
         .chat()
         .title()
