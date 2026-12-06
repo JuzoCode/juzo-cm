@@ -161,14 +161,19 @@ pub async fn yes(
                 {comment},
                 {now_ts},
                 {until},
-                COALESCE(me.rank, 0)
+                me.rank
             FROM c4 AS me
-            LEFT JOIN c4 AS target
-                ON target.chat_ids = me.chat_ids
-                AND target.user_ids = {user.ids}
             WHERE me.user_ids = {iam.ids}
                 AND me.chat_ids = {chat_ids}
-                AND COALESCE(me.rank, 0) > COALESCE(target.rank, 0)
+                AND me.rank > COALESCE(
+                    (
+                        SELECT target.rank
+                        FROM c4 AS target
+                        WHERE target.chat_ids = me.chat_ids
+                            AND target.user_ids = {user.ids}
+                    ),
+                    0
+                )
             ON CONFLICT (user_ids, chat_ids, is_ban) DO UPDATE SET
                 moder_ids = EXCLUDED.moder_ids,
                 sms_ids = EXCLUDED.sms_ids,

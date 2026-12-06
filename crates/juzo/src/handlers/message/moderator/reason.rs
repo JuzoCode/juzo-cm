@@ -80,26 +80,23 @@ pub async fn info(
                 'tg://openmessage/user_id=' || c8.moder_ids::text
             ) AS link,
             a3.reason AS spam_reason
-        FROM c8
-        FULL JOIN a3
+        FROM (
+            SELECT rank, added, removed, sms_ids, reason, moder_ids, user_ids
+            FROM c8
+            WHERE user_ids = {user.ids}
+                AND chat_ids = {chat_ids}
+                AND is_ban
+                AND (removed = 0 OR removed > EXTRACT(EPOCH FROM NOW())::bigint)
+        ) AS c8
+        FULL JOIN (
+            SELECT user_ids, reason
+            FROM a3
+            WHERE user_ids = {user.ids}
+                AND function = 2
+        ) AS a3
             ON a3.user_ids = c8.user_ids
-            AND a3.function = 2
         LEFT JOIN u
             ON u.user_ids = c8.moder_ids
-        WHERE
-            (
-                c8.user_ids = {user.ids}
-                AND c8.chat_ids = {chat_ids}
-                AND c8.is_ban
-                AND (
-                    c8.removed = 0
-                    OR c8.removed > EXTRACT(EPOCH FROM NOW())::bigint
-                )
-            )
-            OR (
-                a3.user_ids = {user.ids}
-                AND a3.function = 2
-            )
         "#
     ))
     .one(&db)
@@ -355,10 +352,10 @@ pub async fn scam(
                 a3.reason,
                 a3.added,
                 COALESCE(u.full_name, ''),
-                CASE WHEN f.is_agent THEN COALESCE(
+                COALESCE(
                     'https://t.me/' || u.username,
                     'tg://openmessage/user_id=' || a3.agents_ids::text
-                ) ELSE '' END
+                )
             FROM a3
             CROSS JOIN (
                 SELECT EXISTS(

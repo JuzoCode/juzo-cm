@@ -77,8 +77,8 @@ async fn show_core(
         ArgsResult::Unk => return Ok(()),
     };
 
-    let blocks = db
-        .query_all_raw(raw_sql!(
+    let (blocks, rows) = tokio::join!(
+        db.query_all_raw(raw_sql!(
             Postgres,
             r#"
             SELECT
@@ -93,15 +93,12 @@ async fn show_core(
             FROM a3
             LEFT JOIN u
                 ON u.user_ids = a3.agents_ids
-            WHERE a3.user_ids = {user.ids}
-                AND function <> 0 
+            WHERE
+                a3.user_ids = {user.ids}
+                AND a3.function <> 0
             "#
-        ))
-        .await
-        .unwrap_or_default();
-
-    let rows = db
-        .query_all_raw(raw_sql!(
+        )),
+        db.query_all_raw(raw_sql!(
             Postgres,
             r#"
             SELECT
@@ -133,9 +130,11 @@ async fn show_core(
             LEFT JOIN u
                 ON u.user_ids = a.agents_ids
             "#
-        ))
-        .await
-        .unwrap_or_default();
+        )),
+    );
+
+    let blocks = blocks.unwrap_or_default();
+    let rows = rows.unwrap_or_default();
 
     if blocks.is_empty() && rows.is_empty() {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
@@ -190,17 +189,17 @@ async fn show_core(
         );
 
         if !reason.is_empty() {
-            let _ = write!(
+            let _ = writeln!(
                 text,
                 "\n<blockquote expandable><b>Причина: </b>{reason}\n<b>Модератор: </b><a \
-                 href='{link}'>{full_name}</a> в {0}</blockquote>\n",
+                 href='{link}'>{full_name}</a> в {0}</blockquote>",
                 removed.format("%d.%m.%Y %H:%M")
             );
         } else {
-            let _ = write!(
+            let _ = writeln!(
                 text,
                 "\n<blockquote expandable><b>Модератор: </b><a href='{link}'>{full_name}</a> в \
-                 {0}</blockquote>\n",
+                 {0}</blockquote>",
                 removed.format("%d.%m.%Y %H:%M")
             );
         }
@@ -246,10 +245,10 @@ async fn show_core(
         );
 
         if !reason.is_empty() {
-            let _ = write!(text, "\n<b>Причина: </b>{reason}");
+            let _ = writeln!(text, "\n<b>Причина: </b>{reason}</blockquote>");
+        } else {
+            text.push_str("</blockquote>\n");
         }
-
-        text.push_str("</blockquote>\n");
     }
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
