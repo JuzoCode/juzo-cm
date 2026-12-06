@@ -61,7 +61,8 @@ pub async fn yes(
         "<tg-emoji emoji-id='5411130718141066890'>{smail}</tg-emoji> <b><a href= \
          'https://t.me/{username}'>{0}</a> приветствует вас!</b>\n\
          * <code>мой спам</code> — проверить, есть ли вы в базе «Джузо-антиспам».\n\
-         📖 <a href='https://teletype.media/@juzo_cm/EULA'>Пользовательское соглашение</a>",
+         <tg-emoji emoji-id='5235608693382359376'>📖</tg-emoji> \
+         <a href='https://teletype.media/@juzo_cm/EULA'>Пользовательское соглашение</a>",
         full_name.as_str()
     );
 

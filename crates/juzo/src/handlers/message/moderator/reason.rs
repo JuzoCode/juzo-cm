@@ -4,13 +4,10 @@ use chrono::{DateTime, Utc};
 use juzo_core::{
     application::{UserIndex, UserModel},
     common::emojis::smail_pensil,
-    db::{
-        agent::{BlockFunc, block_system, prelude::BlockSystem},
-        chat::block::BlockInfo,
-    },
+    db::chat::block::BlockInfo,
     domain::{AttachResult, TimeFormatted, pluralize::Case},
 };
-use sea_orm::{EntityTrait, FromQueryResult, QuerySelect, raw_sql};
+use sea_orm::{ConnectionTrait, FromQueryResult, raw_sql};
 use telers::{
     methods::{SendMessage, SendRichMessage},
     types::InputRichMessage,
@@ -342,11 +339,40 @@ pub async fn scam(
         };
     }
 
-    let Ok(Some((reason, added))) = BlockSystem::find_by_id((user.ids, BlockFunc::Scam))
-        .select_only()
-        .columns([block_system::Column::Reason, block_system::Column::Added])
-        .into_tuple::<(String, i64)>()
-        .one(&db)
+    // SAFETY: TBA will never return None in message.from().
+    let my_ids = unsafe {
+        message
+            .from()
+            .unwrap_unchecked()
+    }
+    .id;
+
+    let Ok(Some(row)) = db
+        .query_one_raw(raw_sql!(
+            Postgres,
+            r#"
+            SELECT
+                a3.reason,
+                a3.added,
+                COALESCE(u.full_name, ''),
+                CASE WHEN f.is_agent THEN COALESCE(
+                    'https://t.me/' || u.username,
+                    'tg://openmessage/user_id=' || a3.agents_ids::text
+                ) ELSE '' END
+            FROM a3
+            CROSS JOIN (
+                SELECT EXISTS(
+                    SELECT 1
+                    FROM a
+                    WHERE user_ids = {my_ids}
+                        AND mask <> 0
+                ) AS is_agent
+            ) f
+            LEFT JOIN u
+                ON f.is_agent AND u.user_ids = a3.agents_ids
+            WHERE a3.user_ids = {user.ids} AND a3.function = 2
+            "#
+        ))
         .await
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
@@ -357,26 +383,48 @@ pub async fn scam(
         return Ok(());
     };
 
-    let mut text = format!(
-        "🗓 <a href='{0}'>{1}</a> находится в скам-базе.\n<blockquote expandable>",
-        user.link(),
-        user.full_name()
-    );
+    let (reason, added, full_name) = unsafe {
+        (
+            row.try_get_by_index::<String>(0)
+                .unwrap_unchecked(),
+            // SAFETY: ¯\_(ツ)_/¯
+            DateTime::<Utc>::from_timestamp(
+                row.try_get_by_index::<i64>(1)
+                    .unwrap_unchecked(),
+                0,
+            )
+            .unwrap_unchecked(),
+            row.try_get_by_index::<String>(2)
+                .unwrap_unchecked(),
+        )
+    };
 
-    let added = DateTime::<Utc>::from_timestamp(added, 0).unwrap_or_default();
+    let mut text = if full_name.is_empty() {
+        format!(
+            "🗓 <a href='{0}'>{1}</a> находится в скам-базе.<blockquote expandable><b>Добавлен: \
+             </b>{2}",
+            user.link(),
+            user.full_name(),
+            added.format("%d.%m.%Y"),
+        )
+    } else {
+        format!(
+            "🗓 <a href='{0}'>{1}</a> находится в скам-базе.<blockquote expandable><b>Модератор: \
+             </b><a href='{2}'>{full_name}</a> в {3}",
+            user.link(),
+            user.full_name(),
+            unsafe {
+                row.try_get_by_index::<String>(3)
+                    .unwrap_unchecked()
+            },
+            added.format("%d.%m.%Y %H:%M"),
+        )
+    };
 
     if !reason.is_empty() {
-        let _ = write!(
-            text,
-            "<b>Причина:</b> {reason}\n<b>Добавлен:</b> {0}</blockquote>",
-            added.format("%d.%m.%Y")
-        );
+        let _ = write!(text, "\n<b>Причина:</b> {reason}</blockquote>");
     } else {
-        let _ = write!(
-            text,
-            "<b>Добавлен:</b> {0}</blockquote>",
-            added.format("%d.%m.%Y")
-        );
+        text.push_str("</blockquote>");
     }
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))

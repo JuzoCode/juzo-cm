@@ -65,6 +65,22 @@ pub async fn ping(
     Ok(())
 }
 
+#[cfg(debug_assertions)]
+pub async fn _juzo_say(
+    bot: Bot,
+    message: Message,
+    Extension(result): Extension<CommandResult>,
+) -> HandlerResult<()> {
+    if !result.args.is_empty() {
+        return Ok(());
+    }
+
+    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(""))
+        .await?;
+
+    Ok(())
+}
+
 pub async fn my_spam(
     bot: Bot,
     message: Message,
@@ -160,7 +176,7 @@ pub async fn my_spam(
         // SAFETY: take_reason = Some(...) guarantees that antispam = Some(...)
         let row = unsafe { antispam.unwrap_unchecked() };
 
-        let (full_name, link, count, unix) = unsafe {
+        let (full_name, link, count, removed) = unsafe {
             (
                 row.try_get_by_index::<String>(2)
                     .unwrap_unchecked(),
@@ -168,14 +184,15 @@ pub async fn my_spam(
                     .unwrap_unchecked(),
                 row.try_get_by_index::<i64>(4)
                     .unwrap_unchecked(),
-                row.try_get_by_index::<i64>(5)
-                    .unwrap_unchecked(),
+                Local
+                    .timestamp_opt(
+                        row.try_get_by_index::<i64>(5)
+                            .unwrap_unchecked(),
+                        0,
+                    )
+                    .unwrap(),
             )
         };
-
-        let removed = Local
-            .timestamp_opt(unix, 0)
-            .unwrap();
 
         let _ = write!(
             text,
@@ -187,15 +204,15 @@ pub async fn my_spam(
             let _ = write!(
                 text,
                 ".</b>\n<blockquote expandable><b>Причина: </b>{reason}\n<b>Модератор: </b><a \
-                 href='{link}'>{full_name}</a> {0}</blockquote>",
-                removed.format("в %d.%m.%Y %H:%M")
+                 href='{link}'>{full_name}</a> в {0}</blockquote>",
+                removed.format("%d.%m.%Y %H:%M")
             );
         } else {
             let _ = write!(
                 text,
                 ".</b>\n<blockquote expandable><b>Модератор: </b><a href='{link}'>{full_name}</a> \
                  {0}</blockquote>",
-                removed.format("в %d.%m.%Y %H:%M")
+                removed.format("%d.%m.%Y %H:%M")
             );
         }
     } else {
