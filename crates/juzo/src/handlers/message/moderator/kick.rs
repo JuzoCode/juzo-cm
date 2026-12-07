@@ -1,7 +1,7 @@
 use juzo_core::{
     application::{UserIndex, UserModel},
     common::emojis::{smail_cross, smail_pensil},
-    domain::UserModelExt,
+    domain::{BareIds, JuzoSender, UserModelExt},
     gender,
 };
 use sea_orm::{ConnectionTrait, raw_sql};
@@ -42,8 +42,16 @@ pub async fn yes(
             if let Some(r) = message.reply_to_message() {
                 UserModel::new(
                     &db,
-                    r.from()
-                        .unwrap_unchecked(),
+                    r.sender_chat()
+                        .map_or_else(
+                            || {
+                                JuzoSender::from(
+                                    r.from()
+                                        .unwrap_unchecked(),
+                                )
+                            },
+                            JuzoSender::from,
+                        ),
                 )
                 .await
             } else {
@@ -100,18 +108,20 @@ pub async fn yes(
         return Ok(());
     };
 
-    if user.ids.0 < 0 {
+    let info = if let BareIds::Not(_) = user.bare {
         bot.send(BanChatSenderChat::new(chat_ids, user.ids))
             .await?;
+        "до разбана Администрации"
     } else {
-        bot.send(BanChatMember::new(chat_ids, user.ids))
+        bot.send(BanChatMember::new(chat_ids, user.ids).until_date(60))
             .await?;
+        "на 1 минуту"
     };
 
     let g1 = gender!(user.gender => ["ена", "ён"]);
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-        "{0} <a href='{1}'>{2}</a> исключ{g1} из чата",
+        "{0} <a href='{1}'>{2}</a> исключ{g1} из чата {info}",
         smail_cross(true),
         user.link(),
         user.full_name(),
