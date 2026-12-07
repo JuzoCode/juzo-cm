@@ -115,7 +115,7 @@ pub async fn yes(
     } else {
         bot.send(BanChatMember::new(chat_ids, user.ids).until_date(60))
             .await?;
-        "на 1 минуту"
+        ""
     };
 
     let g1 = gender!(user.gender => ["ена", "ён"]);
