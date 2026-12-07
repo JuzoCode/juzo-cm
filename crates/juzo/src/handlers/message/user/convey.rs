@@ -7,7 +7,6 @@ use juzo_core::{
         inflection::{plur_gold, plur_score, plur_sweets},
         tools::{parse::parse_amount, time::holiday_choice},
     },
-    domain::UserModelExt,
     gender,
 };
 use sea_orm::{ConnectionTrait, raw_sql};
@@ -59,11 +58,11 @@ pub async fn sweets(
                 // SAFETY: TBA will never return None in message.from().
                 (value, unsafe {
                     UserModel::new(
-                        &db,
                         reply
                             .from()
                             .unwrap_unchecked(),
                     )
+                    .db(&db)
                     .await
                 })
             }
@@ -87,11 +86,11 @@ pub async fn sweets(
     // SAFETY: TBA will never return None in message.from().
     let iam = unsafe {
         UserModel::new(
-            &db,
             message
                 .from()
                 .unwrap_unchecked(),
         )
+        .db(&db)
         .await
     };
 
@@ -304,11 +303,11 @@ pub async fn gold(
                 // SAFETY: TBA will never return None in message.from().
                 (value, unsafe {
                     UserModel::new(
-                        &db,
                         reply
                             .from()
                             .unwrap_unchecked(),
                     )
+                    .db(&db)
                     .await
                 })
             }
@@ -331,11 +330,11 @@ pub async fn gold(
     // SAFETY: TBA will never return None in message.from().
     let iam = unsafe {
         UserModel::new(
-            &db,
             message
                 .from()
                 .unwrap_unchecked(),
         )
+        .db(&db)
         .await
     };
 
@@ -547,11 +546,11 @@ pub async fn score(
                 // SAFETY: TBA will never return None in message.from().
                 (value, unsafe {
                     UserModel::new(
-                        &db,
                         reply
                             .from()
                             .unwrap_unchecked(),
                     )
+                    .db(&db)
                     .await
                 })
             }
@@ -575,11 +574,11 @@ pub async fn score(
     // SAFETY: TBA will never return None in message.from().
     let iam = unsafe {
         UserModel::new(
-            &db,
             message
                 .from()
                 .unwrap_unchecked(),
         )
+        .db(&db)
         .await
     };
 

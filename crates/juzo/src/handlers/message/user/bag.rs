@@ -11,7 +11,7 @@ use juzo_core::{
         inflection::{plur_asterisks, plur_gold, plur_score, plur_sweets},
     },
     db::user::{balance, prelude::UserBalance},
-    domain::{TimeFormatted, UserModelExt, enums::BonusLog, pluralize::Case},
+    domain::{TimeFormatted, enums::BonusLog, pluralize::Case},
     gender,
 };
 use sea_orm::{
@@ -42,7 +42,6 @@ async fn show_core(
 
     if my {
         user = UserModel::new(
-            &db,
             // SAFETY: TBA will never return None in message.from().
             unsafe {
                 message
@@ -50,6 +49,7 @@ async fn show_core(
                     .unwrap_unchecked()
             },
         )
+        .db(&db)
         .await
     } else {
         // SAFETY: The Command filter will not allow processing of a "None" value.
@@ -75,18 +75,18 @@ async fn show_core(
             ArgsResult::None => unsafe {
                 if let Some(r) = message.reply_to_message() {
                     UserModel::new(
-                        &db,
                         r.from()
                             .unwrap_unchecked(),
                     )
+                    .db(&db)
                     .await
                 } else {
                     UserModel::new(
-                        &db,
                         message
                             .from()
                             .unwrap_unchecked(),
                     )
+                    .db(&db)
                     .await
                 }
             },

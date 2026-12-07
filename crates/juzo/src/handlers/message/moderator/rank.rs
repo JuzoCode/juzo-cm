@@ -1,7 +1,7 @@
 use juzo_core::{
     application::{ParseTgLink, UserIndex, UserModel},
     common::emojis::{smail_cross, smail_pensil, smail_tick},
-    domain::{AttachResult, UserModelExt},
+    domain::AttachResult,
     gender,
 };
 use sea_orm::{ConnectionTrait, raw_sql};
@@ -48,11 +48,11 @@ async fn up_core(
                 (
                     default_value,
                     UserModel::new(
-                        &db,
                         reply
                             .from()
                             .unwrap_unchecked(),
                     )
+                    .db(&db)
                     .await,
                 )
             } else if default_value <= 1 {
@@ -66,11 +66,11 @@ async fn up_core(
                 (
                     value,
                     UserModel::new(
-                        &db,
                         reply
                             .from()
                             .unwrap_unchecked(),
                     )
+                    .db(&db)
                     .await,
                 )
             } else {
@@ -97,11 +97,11 @@ async fn up_core(
                 // SAFETY: TBA will never return None in message.from().
                 (value, unsafe {
                     UserModel::new(
-                        &db,
                         reply
                             .from()
                             .unwrap_unchecked(),
                     )
+                    .db(&db)
                     .await
                 })
             }
@@ -113,11 +113,11 @@ async fn up_core(
             };
             (default_value, unsafe {
                 UserModel::new(
-                    &db,
                     reply
                         .from()
                         .unwrap_unchecked(),
                 )
+                .db(&db)
                 .await
             })
         }
@@ -312,10 +312,10 @@ pub async fn down(
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
                 UserModel::new(
-                    &db,
                     r.from()
                         .unwrap_unchecked(),
                 )
+                .db(&db)
                 .await
             } else {
                 return Ok(());
@@ -459,10 +459,10 @@ pub async fn remove(
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
                 UserModel::new(
-                    &db,
                     r.from()
                         .unwrap_unchecked(),
                 )
+                .db(&db)
                 .await
             } else {
                 return Ok(());

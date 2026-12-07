@@ -1,6 +1,6 @@
 use juzo_core::{
     common::emojis::{smail_pensil, smail_tick},
-    domain::{UserModel, UserModelExt},
+    domain::UserModel,
     gender,
 };
 use sea_orm::{ConnectionTrait, raw_sql};
@@ -84,7 +84,9 @@ pub async fn repair(
             return Ok(());
         };
 
-        let owner = UserModel::new(&db, owner).await;
+        let owner = UserModel::new(owner)
+            .db(&db)
+            .await;
 
         let _ = db
             .execute_raw(raw_sql!(

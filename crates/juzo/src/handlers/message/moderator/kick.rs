@@ -1,7 +1,7 @@
 use juzo_core::{
     application::{UserIndex, UserModel},
     common::emojis::{smail_cross, smail_pensil},
-    domain::{BareIds, JuzoSender, UserModelExt},
+    domain::BareIds,
     gender,
 };
 use sea_orm::{ConnectionTrait, raw_sql};
@@ -40,20 +40,11 @@ pub async fn yes(
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
-                UserModel::new(
-                    &db,
-                    r.sender_chat()
-                        .map_or_else(
-                            || {
-                                JuzoSender::from(
-                                    r.from()
-                                        .unwrap_unchecked(),
-                                )
-                            },
-                            JuzoSender::from,
-                        ),
-                )
-                .await
+                UserModel::new((
+                    r.from()
+                        .unwrap_unchecked(),
+                    r.sender_chat(),
+                ))
             } else {
                 return Ok(());
             }

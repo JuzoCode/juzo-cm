@@ -37,8 +37,11 @@ pub async fn show(
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
-                r.from()
-                    .unwrap_unchecked()
+                (
+                    r.from()
+                        .unwrap_unchecked(),
+                    r.sender_chat(),
+                )
                     .into()
             } else if message
                 .business_connection_id()
@@ -46,9 +49,12 @@ pub async fn show(
             {
                 message.chat().into()
             } else {
-                message
-                    .from()
-                    .unwrap_unchecked()
+                (
+                    message
+                        .from()
+                        .unwrap_unchecked(),
+                    message.sender_chat(),
+                )
                     .into()
             }
         },

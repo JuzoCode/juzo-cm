@@ -2,7 +2,6 @@ use juzo_core::{
     application::{JuzoAgent, UserIds, UserIndex, UserModel},
     common::emojis::{smail_pensil, smail_tick, smail_warning},
     db::agent::{agent, prelude::Agent},
-    domain::UserModelExt,
     gender,
 };
 use sea_orm::{ConnectionTrait, EntityTrait, Set, raw_sql, sea_query::OnConflict};
@@ -62,16 +61,18 @@ async fn add_core(
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
                 UserModel::new(
-                    &db,
                     r.from()
                         .unwrap_unchecked(),
                 )
+                .db(&db)
                 .await
             } else if message
                 .business_connection_id()
                 .is_some()
             {
-                UserModel::new(&db, message.chat()).await
+                UserModel::new(message.chat())
+                    .db(&db)
+                    .await
             } else {
                 return Ok(());
             }
@@ -218,16 +219,18 @@ async fn delete_core(
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
                 UserModel::new(
-                    &db,
                     r.from()
                         .unwrap_unchecked(),
                 )
+                .db(&db)
                 .await
             } else if message
                 .business_connection_id()
                 .is_some()
             {
-                UserModel::new(&db, message.chat()).await
+                UserModel::new(message.chat())
+                    .db(&db)
+                    .await
             } else {
                 return Ok(());
             }
