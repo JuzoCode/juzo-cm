@@ -111,18 +111,6 @@ async fn show_core(
         };
     }
 
-    if !user.is_user {
-        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} <b><a href='{1}'>{2}</a></b> скрыл мешок.<blockquote>Заслужите его милость, и \
-             тогда <b>просите открыть его!</b> =)</blockquote>",
-            smail_pensil(true),
-            user.link(),
-            user.full_name(),
-        )))
-        .await?;
-        return Ok(());
-    }
-
     // SAFETY: TBA will never return None in message.from().
     let my_ids = message
         .sender_chat()
