@@ -56,9 +56,12 @@ pub async fn edit(
 
     // SAFETY: TBA will never return None in message.from().
     let iam: UserModel = unsafe {
-        message
-            .from()
-            .unwrap_unchecked()
+        (
+            message
+                .from()
+                .unwrap_unchecked(),
+            message.sender_chat(),
+        )
     }
     .into();
 

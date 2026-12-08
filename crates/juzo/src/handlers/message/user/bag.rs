@@ -41,16 +41,17 @@ async fn show_core(
         .is_some();
 
     if my {
-        user = UserModel::new(
-            // SAFETY: TBA will never return None in message.from().
-            unsafe {
+        // SAFETY: TBA will never return None in message.from().
+        user = unsafe {
+            UserModel::new((
                 message
                     .from()
-                    .unwrap_unchecked()
-            },
-        )
-        .db(&db)
-        .await
+                    .unwrap_unchecked(),
+                message.sender_chat(),
+            ))
+            .db(&db)
+            .await
+        }
     } else {
         // SAFETY: The Command filter will not allow processing of a "None" value.
         let text = unsafe {
@@ -74,18 +75,25 @@ async fn show_core(
             // SAFETY: TBA will never return None in message.from().
             ArgsResult::None => unsafe {
                 if let Some(r) = message.reply_to_message() {
-                    UserModel::new(
+                    UserModel::new((
                         r.from()
                             .unwrap_unchecked(),
-                    )
+                        r.sender_chat(),
+                    ))
                     .db(&db)
                     .await
+                } else if message
+                    .business_connection_id()
+                    .is_some()
+                {
+                    message.chat().into()
                 } else {
-                    UserModel::new(
+                    UserModel::new((
                         message
                             .from()
                             .unwrap_unchecked(),
-                    )
+                        message.sender_chat(),
+                    ))
                     .db(&db)
                     .await
                 }
@@ -116,12 +124,17 @@ async fn show_core(
     }
 
     // SAFETY: TBA will never return None in message.from().
-    let my_ids = unsafe {
-        message
-            .from()
-            .unwrap_unchecked()
-    }
-    .id;
+    let my_ids = message
+        .sender_chat()
+        .map_or_else(
+            || unsafe {
+                message
+                    .from()
+                    .unwrap_unchecked()
+                    .id
+            },
+            |chat| chat.id(),
+        );
 
     let chat_ids = if ls && is_chat {
         let _ = bot

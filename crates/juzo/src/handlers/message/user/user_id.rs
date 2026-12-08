@@ -87,11 +87,10 @@ pub async fn show(
         .await?;
     } else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} <a href='{1}'>{2}</a>: <code>@{3}</code>",
+            "{0} <a href='{1}'>{2}</a>: <code>@{bare_ids}</code>",
             smail_tick(true),
             user.link(),
             user.full_name(),
-            bare_ids,
         )))
         .await?;
     }

@@ -28,9 +28,12 @@ async fn show_core(
     if my {
         // SAFETY: TBA will never return None in message.from().
         user = unsafe {
-            message
-                .from()
-                .unwrap_unchecked()
+            (
+                message
+                    .from()
+                    .unwrap_unchecked(),
+                message.sender_chat(),
+            )
                 .into()
         }
     } else {
@@ -56,8 +59,11 @@ async fn show_core(
             // SAFETY: TBA will never return None in message.from().
             ArgsResult::None => unsafe {
                 if let Some(r) = message.reply_to_message() {
-                    r.from()
-                        .unwrap_unchecked()
+                    (
+                        r.from()
+                            .unwrap_unchecked(),
+                        r.sender_chat(),
+                    )
                         .into()
                 } else if message
                     .business_connection_id()
@@ -65,9 +71,12 @@ async fn show_core(
                 {
                     message.chat().into()
                 } else {
-                    message
-                        .from()
-                        .unwrap_unchecked()
+                    (
+                        message
+                            .from()
+                            .unwrap_unchecked(),
+                        message.sender_chat(),
+                    )
                         .into()
                 }
             },
@@ -90,12 +99,17 @@ async fn show_core(
 
     let bare_ids = user.ids.0;
     // SAFETY: TBA will never return None in message.from().
-    let my_ids = unsafe {
-        message
-            .from()
-            .unwrap_unchecked()
-    }
-    .id;
+    let my_ids = message
+        .sender_chat()
+        .map_or_else(
+            || unsafe {
+                message
+                    .from()
+                    .unwrap_unchecked()
+                    .id
+            },
+            |chat| chat.id(),
+        );
 
     let Ok(Some(row)) = db
         .query_one_raw(raw_sql!(
@@ -169,7 +183,7 @@ async fn show_core(
     if bare_ids < 0 {
         let _ = write!(text, "\n🆔 <code>@_{0}</code>", -bare_ids);
     } else {
-        let _ = write!(text, "\n🆔 <code>@{0}</code>", bare_ids);
+        let _ = write!(text, "\n🆔 <code>@{bare_ids}</code>",);
     };
 
     text.push_str("\n\n");
@@ -264,8 +278,11 @@ pub async fn first_appearance(
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
-                r.from()
-                    .unwrap_unchecked()
+                (
+                    r.from()
+                        .unwrap_unchecked(),
+                    r.sender_chat(),
+                )
                     .into()
             } else if message
                 .business_connection_id()
@@ -273,9 +290,12 @@ pub async fn first_appearance(
             {
                 message.chat().into()
             } else {
-                message
-                    .from()
-                    .unwrap_unchecked()
+                (
+                    message
+                        .from()
+                        .unwrap_unchecked(),
+                    message.sender_chat(),
+                )
                     .into()
             }
         },
@@ -357,9 +377,12 @@ async fn edit_show_core(
 
     // SAFETY: TBA will never return None in message.from().
     let iam: UserModel = unsafe {
-        message
-            .from()
-            .unwrap_unchecked()
+        (
+            message
+                .from()
+                .unwrap_unchecked(),
+            message.sender_chat(),
+        )
     }
     .into();
 
