@@ -1,6 +1,6 @@
 use core::fmt::Write;
 
-use chrono::{Local, TimeZone, Utc};
+use chrono::{DateTime, Local, TimeZone, Utc};
 use juzo_core::{
     application::{UserIndex, UserModel},
     common::emojis::smail_pensil,
@@ -139,23 +139,19 @@ pub async fn info(
 
     if let Some(reason) = ban_reason {
         // SAFETY: ban_reason = Some(...) guarantees that Some(...)
-        let (removed, sms_ids) = unsafe {
+        let (removed, added, sms_ids) = unsafe {
             (
                 row.try_get_by_index::<i64>(2)
                     .unwrap_unchecked(),
+                DateTime::<Utc>::from_timestamp(
+                    row.try_get_by_index::<i64>(3)
+                        .unwrap_unchecked(),
+                    0,
+                )
+                .unwrap_unchecked(),
                 row.try_get_by_index::<i64>(4)
                     .unwrap_unchecked(),
             )
-        };
-
-        // SAFETY: ban_reason = Some(...) guarantees that Some(...)
-        let added = unsafe {
-            TimeFormatted::<Utc>::new(removed)
-                .until_at(
-                    row.try_get_by_index::<i64>(3)
-                        .unwrap_unchecked(),
-                )
-                .case(Case::Vin)
         };
 
         if removed == 0 {
@@ -167,8 +163,11 @@ pub async fn info(
         } else {
             let _ = write!(
                 text,
-                "<br><br><b>❗️ Забанен на <tg-button type='url' style='danger' url='https://t.me/c/{0}/{sms_ids}'>{added}",
+                "<br><br><b>❗️ Забанен на <tg-button type='url' style='danger' url='https://t.me/c/{0}/{sms_ids}'>{1}",
                 chat_ids.some(),
+                TimeFormatted::<Utc>::new(removed)
+                    .until_at(added.timestamp())
+                    .case(Case::Vin),
             );
         }
 
@@ -184,9 +183,7 @@ pub async fn info(
                     .unwrap_unchecked(),
                 row.try_get_by_index::<String>(7)
                     .unwrap_unchecked(),
-                added
-                    .date()
-                    .format("%d.%m.%Y")
+                added.format("%d.%m.%Y")
             );
         }
 
