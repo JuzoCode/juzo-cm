@@ -72,8 +72,8 @@ pub async fn info(
             Postgres,
             r#"
             SELECT
-                c8.reason,
                 a3.reason,
+                c8.reason,
                 c8.removed,
                 c8.added,
                 c8.sms_ids,
