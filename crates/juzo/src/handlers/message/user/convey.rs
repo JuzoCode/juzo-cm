@@ -238,10 +238,13 @@ pub async fn sweets(
             text,
             ".<blockquote expandable><b>💬 Подпись к переводу: </b>{comment}</blockquote>"
         );
-        let _ = write!(text_send, "\n<b>💬 Подпись к переводу: </b>{comment}");
+        let _ = write!(
+            text_send,
+            "\n<b>💬 Подпись к переводу: </b>{comment}</blockquote>"
+        );
+    } else {
+        text_send.push_str("</blockquote>");
     }
-
-    text_send.push_str("</blockquote>");
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
         .await?;
@@ -481,10 +484,13 @@ pub async fn gold(
             text,
             ".<blockquote expandable><b>💬 Подпись к переводу: </b>{comment}</blockquote>"
         );
-        let _ = write!(text_send, "\n<b>💬 Подпись к переводу: </b>{comment}");
+        let _ = write!(
+            text_send,
+            "\n<b>💬 Подпись к переводу: </b>{comment}</blockquote>"
+        );
+    } else {
+        text_send.push_str("</blockquote>");
     }
-
-    text_send.push_str("</blockquote>");
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
         .await?;
@@ -725,10 +731,13 @@ pub async fn score(
             text,
             ".<blockquote expandable><b>💬 Подпись к переводу: </b>{comment}</blockquote>"
         );
-        let _ = write!(text_send, "\n<b>💬 Подпись к переводу: </b>{comment}");
+        let _ = write!(
+            text_send,
+            "\n<b>💬 Подпись к переводу: </b>{comment}</blockquote>"
+        );
+    } else {
+        text_send.push_str("</blockquote>");
     }
-
-    text_send.push_str("</blockquote>");
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
         .await?;

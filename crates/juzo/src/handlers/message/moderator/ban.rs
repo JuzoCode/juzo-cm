@@ -254,10 +254,10 @@ pub async fn yes(
     );
 
     if !comment.is_empty() {
-        let _ = writeln!(text, "<b>Причина: </b>{comment}");
+        let _ = writeln!(text, "<b>Причина: </b>{comment}</blockquote>");
+    } else {
+        text.push_str("</blockquote>");
     }
-
-    text.push_str("</blockquote>");
 
     if message
         .chat()

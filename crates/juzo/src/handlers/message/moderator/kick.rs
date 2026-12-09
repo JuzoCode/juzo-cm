@@ -40,11 +40,12 @@ pub async fn yes(
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
-                UserModel::new((
+                (
                     r.from()
                         .unwrap_unchecked(),
                     r.sender_chat(),
-                ))
+                )
+                    .into()
             } else {
                 return Ok(());
             }
@@ -53,12 +54,17 @@ pub async fn yes(
     };
 
     // SAFETY: TBA will never return None in message.from().
-    let my_ids = unsafe {
-        message
-            .from()
-            .unwrap_unchecked()
-    }
-    .id;
+    let my_ids = message
+        .sender_chat()
+        .map_or_else(
+            || unsafe {
+                message
+                    .from()
+                    .unwrap_unchecked()
+                    .id
+            },
+            |chat| chat.id(),
+        );
 
     if user.ids.0 == my_ids {
         return Ok(());

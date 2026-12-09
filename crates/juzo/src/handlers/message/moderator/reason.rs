@@ -1,13 +1,12 @@
 use core::fmt::Write;
 
-use chrono::{DateTime, Local, TimeZone, Utc};
+use chrono::{Local, TimeZone, Utc};
 use juzo_core::{
     application::{UserIndex, UserModel},
     common::emojis::smail_pensil,
-    db::chat::block::BlockInfo,
     domain::{AttachResult, TimeFormatted, pluralize::Case},
 };
-use sea_orm::{ConnectionTrait, FromQueryResult, raw_sql};
+use sea_orm::{ConnectionTrait, raw_sql};
 use telers::{
     methods::{SendMessage, SendRichMessage},
     types::InputRichMessage,
@@ -48,8 +47,11 @@ pub async fn info(
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
             if let Some(r) = message.reply_to_message() {
-                r.from()
-                    .unwrap_unchecked()
+                (
+                    r.from()
+                        .unwrap_unchecked(),
+                    r.sender_chat(),
+                )
                     .into()
             } else {
                 return Ok(());
@@ -65,42 +67,42 @@ pub async fn info(
         return Ok(());
     };
 
-    let Ok(Some(info)) = BlockInfo::find_by_statement(raw_sql!(
-        Postgres,
-        r#"
-        SELECT
-            c8.rank,
-            c8.added,
-            c8.removed,
-            c8.sms_ids,
-            c8.reason AS ban_reason,
-            u.full_name,
-            COALESCE(
-                'https://t.me/' || u.username,
-                'tg://openmessage/user_id=' || c8.moder_ids::text
-            ) AS link,
-            a3.reason AS spam_reason
-        FROM (
-            SELECT rank, added, removed, sms_ids, reason, moder_ids, user_ids
-            FROM c8
-            WHERE user_ids = {user.ids}
-                AND chat_ids = {chat_ids}
-                AND is_ban
-                AND (removed = 0 OR removed > EXTRACT(EPOCH FROM NOW())::bigint)
-        ) AS c8
-        FULL JOIN (
-            SELECT user_ids, reason
-            FROM a3
-            WHERE user_ids = {user.ids}
-                AND function = 2
-        ) AS a3
-            ON a3.user_ids = c8.user_ids
-        LEFT JOIN u
-            ON u.user_ids = c8.moder_ids
-        "#
-    ))
-    .one(&db)
-    .await
+    let Ok(Some(row)) = db
+        .query_one_raw(raw_sql!(
+            Postgres,
+            r#"
+            SELECT
+                c8.reason,
+                a3.reason,
+                c8.removed,
+                c8.added,
+                c8.sms_ids,
+                c8.rank,
+                COALESCE(
+                    'https://t.me/' || u.username,
+                    'tg://openmessage/user_id=' || c8.moder_ids::text
+                ),
+                u.full_name
+            FROM (
+                SELECT rank, added, removed, sms_ids, reason, moder_ids, user_ids
+                FROM c8
+                WHERE user_ids = {user.ids}
+                    AND chat_ids = {chat_ids}
+                    AND is_ban
+                    AND (removed = 0 OR removed > EXTRACT(EPOCH FROM NOW())::bigint)
+            ) AS c8
+            FULL JOIN (
+                SELECT user_ids, reason
+                FROM a3
+                WHERE user_ids = {user.ids}
+                    AND function = 2
+            ) AS a3
+                ON a3.user_ids = c8.user_ids
+            LEFT JOIN u
+                ON u.user_ids = c8.moder_ids
+            "#
+        ))
+        .await
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} У <a href='{1}'>{2}</a> не найдено блокировок в Джузо.",
@@ -112,13 +114,22 @@ pub async fn info(
         return Ok(());
     };
 
+    let (spam_reason, ban_reason) = unsafe {
+        (
+            row.try_get_by_index::<Option<String>>(0)
+                .unwrap_unchecked(),
+            row.try_get_by_index::<Option<String>>(1)
+                .unwrap_unchecked(),
+        )
+    };
+
     let mut text = format!(
         "🗓 <b>Список наказаний <a href='{0}'>{1}</a>.</b>",
         user.link(),
         user.full_name()
     );
 
-    if let Some(reason) = info.spam_reason {
+    if let Some(reason) = spam_reason {
         text.push_str("<br>* Находится в базе <b>«Джузо-антиспам»</b>");
 
         if !reason.is_empty() {
@@ -126,24 +137,26 @@ pub async fn info(
         }
     }
 
-    if let Some(reason) = info.ban_reason {
+    if let Some(reason) = ban_reason {
+        // SAFETY: ban_reason = Some(...) guarantees that Some(...)
         let (removed, sms_ids) = unsafe {
             (
-                info.removed
+                row.try_get_by_index::<i64>(2)
                     .unwrap_unchecked(),
-                info.sms_ids
+                row.try_get_by_index::<i64>(4)
                     .unwrap_unchecked(),
             )
         };
 
-        let added = DateTime::<Utc>::from_timestamp(
-            unsafe {
-                info.added
-                    .unwrap_unchecked()
-            },
-            0,
-        )
-        .unwrap_or_default();
+        // SAFETY: ban_reason = Some(...) guarantees that Some(...)
+        let added = unsafe {
+            TimeFormatted::<Utc>::new(removed)
+                .until_at(
+                    row.try_get_by_index::<i64>(3)
+                        .unwrap_unchecked(),
+                )
+                .case(Case::Vin)
+        };
 
         if removed == 0 {
             let _ = write!(
@@ -154,34 +167,34 @@ pub async fn info(
         } else {
             let _ = write!(
                 text,
-                "<br><br><b>❗️ Забанен на <tg-button type='url' style='danger' url='https://t.me/c/{0}/{sms_ids}'>{1}",
+                "<br><br><b>❗️ Забанен на <tg-button type='url' style='danger' url='https://t.me/c/{0}/{sms_ids}'>{added}",
                 chat_ids.some(),
-                TimeFormatted::<Utc>::new(removed)
-                    .until_at(added.timestamp())
-                    .case(Case::Vin),
             );
         }
 
+        // SAFETY: ban_reason = Some(...) guarantees that Some(...)
         unsafe {
             let _ = write!(
                 text,
                 "</tg-button> ({0})</b><blockquote expandable><b>Модератор: </b><a \
                  href='{1}'>{2}</a><br><b>Когда: </b>{3}",
-                info.rank
+                row.try_get_by_index::<i16>(5)
                     .unwrap_unchecked(),
-                info.link
+                row.try_get_by_index::<String>(6)
                     .unwrap_unchecked(),
-                info.full_name
+                row.try_get_by_index::<String>(7)
                     .unwrap_unchecked(),
-                added.format("%d.%m.%Y")
+                added
+                    .date()
+                    .format("%d.%m.%Y")
             );
         }
 
         if !reason.is_empty() {
-            let _ = write!(text, "<br><b>Причина: </b>{reason}");
+            let _ = write!(text, "<br><b>Причина: </b>{reason}</blockquote>");
+        } else {
+            text.push_str("</blockquote>");
         }
-
-        text.push_str("</blockquote>")
     }
 
     bot.send(
@@ -243,31 +256,31 @@ pub async fn info_mute(
         return Ok(());
     };
 
-    let Ok(Some(_info)) = BlockInfo::find_by_statement(raw_sql!(
-        Postgres,
-        r#"
-        SELECT
-            rank,
-            added,
-            removed,
-            sms_ids,
-            reason AS ban_reason,
-            moder_ids
-        FROM c8
-        WHERE
-            (
-                c8.user_ids = {user.ids}
-                AND c8.chat_ids = {chat_ids}
-                AND c8.is_ban = false
-                AND (
-                    c8.removed = 0
-                    OR c8.removed > EXTRACT(EPOCH FROM NOW())::bigint
+    let Ok(Some(_info)) = db
+        .query_one_raw(raw_sql!(
+            Postgres,
+            r#"
+            SELECT
+                rank,
+                added,
+                removed,
+                sms_ids,
+                reason AS ban_reason,
+                moder_ids
+            FROM c8
+            WHERE
+                (
+                    c8.user_ids = {user.ids}
+                    AND c8.chat_ids = {chat_ids}
+                    AND c8.is_ban = false
+                    AND (
+                        c8.removed = 0
+                        OR c8.removed > EXTRACT(EPOCH FROM NOW())::bigint
+                    )
                 )
-            )
-        "#
-    ))
-    .one(&db)
-    .await
+            "#
+        ))
+        .await
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} У <a href='{1}'>{2}</a> не заглушён.",
@@ -480,24 +493,22 @@ pub async fn _warn_list(
 
     let _chat_ids = message.chat().id();
 
-    let Ok(Some(_info)) = BlockInfo::find_by_statement(raw_sql!(
-        Postgres,
-        r#"
+    // let Ok(_info) = db.execute_raw(raw_sql!(
+    //     Postgres,
+    //     r#"
 
-        "#
-    ))
-    .one(&db)
-    .await
-    else {
-        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} ❕ <b>Предупреждения <a href='{1}'>{2}</a></b> пока отсутствуют",
-            smail_pensil(true),
-            user.link(),
-            user.full_name()
-        )))
-        .await?;
-        return Ok(());
-    };
+    //     "#
+    // ))
+    // .await
+    // else {
+    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+        "{0} ❕ <b>Предупреждения <a href='{1}'>{2}</a></b> пока отсутствуют",
+        smail_pensil(true),
+        user.link(),
+        user.full_name()
+    )))
+    .await?;
+    // };
 
     Ok(())
 }

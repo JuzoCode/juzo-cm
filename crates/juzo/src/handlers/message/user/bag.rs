@@ -210,13 +210,13 @@ async fn show_core(
         if balance.score > 0 {
             let _ = write!(
                 text,
-                "\n{0} {1}",
+                "\n{0} {1}</blockquote>",
                 smail_score(true),
                 plur_score(balance.score)
             );
+        } else {
+            text.push_str("</blockquote>");
         }
-
-        text.push_str("</blockquote>");
     }
 
     if is_chat {
