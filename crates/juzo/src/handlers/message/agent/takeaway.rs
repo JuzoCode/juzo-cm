@@ -1,12 +1,18 @@
+use core::fmt::Write;
+
 use juzo_core::{
     application::{JuzoAgent, JuzoAnswer, ParseTgLink, UserIndex, UserModel},
-    common::emojis::{smail_pensil, smail_tick},
+    common::{
+        emojis::{smail_pensil, smail_tick},
+        inflection::{plur_deleted_a, plur_mark},
+    },
 };
 use sea_orm::{ConnectionTrait, raw_sql};
 use telers::{methods::SendMessage, types::ReplyParameters};
 
 use super::super::*;
 
+#[allow(unreachable_code, unused_variables)]
 pub async fn delete(
     bot: Bot,
     message: Message,
@@ -137,7 +143,19 @@ pub async fn delete(
         }
     }
 
-    let Ok(Some(row)) = db
+    // Увы, я не могу это дать в релиз
+    #[cfg(not(debug_assertions))]
+    {
+        bot.send(
+            JuzoAnswer::<SendMessage>::to(&message)
+                .text(format!("{0} Ты не пройдешь!", smail_pensil(true))),
+        )
+        .await?;
+
+        return Ok(());
+    }
+
+    let row = db
         .query_one_raw(raw_sql!(
             Postgres,
             r#"
@@ -148,10 +166,10 @@ pub async fn delete(
                     SELECT ids
                     FROM a2
                     WHERE user_ids = {user.ids}
-                    AND function = f.fn
-                    AND removed >= EXTRACT(EPOCH FROM NOW()) - 172800
+                        AND function = f.fn
+                        AND removed >= EXTRACT(EPOCH FROM NOW()) - 172800
                     ORDER BY removed DESC
-                    LIMIT NULLIF({value}::int, 0)
+                    LIMIT {value}
                 ) x
                 WHERE (f.fn & {function}::int) <> 0
             ),
@@ -169,13 +187,13 @@ pub async fn delete(
             "#
         ))
         .await
-    else {
-        return Ok(());
-    };
+        .unwrap()
+        .unwrap();
 
-    let packed = row
-        .try_get_by_index::<i32>(0)
-        .unwrap_or(0);
+    let packed = unsafe {
+        row.try_get_by_index::<i32>(0)
+            .unwrap_unchecked()
+    };
 
     if packed == 0 {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
@@ -186,23 +204,61 @@ pub async fn delete(
         return Ok(());
     }
 
-    let _count_ignore = packed & 0xFFFF;
-    let _count_spam = (packed >> 16) & 0xFFFF;
+    let ignore = (packed & 0xFFFF) as u16;
+    let spam = ((packed >> 16) & 0xFFFF) as u16;
 
-    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-        "{0} У <a href='{1}'>{2}</a>",
+    let mut text = format!(
+        "{0} У <a href='{1}'>{2}</a> ",
         smail_tick(true),
         user.link(),
-        user.full_name(),
-        // plur_deleted_a(affected),
-        // plur_mark(affected)
-    )))
-    .await?;
+        user.full_name()
+    );
+    let mut dm = String::from("🗓 Вам удалили ");
+
+    match (ignore, spam) {
+        (0, 0) => unsafe { core::intrinsics::unreachable() },
+        (i, 0) => {
+            let _ = write!(
+                text,
+                "{0} {1} «Juzo | Ignore Command»",
+                plur_deleted_a(i),
+                plur_mark(i)
+            );
+            let _ = write!(dm, "{0} «Juzo | Ignore Command»", plur_mark(i).vin());
+        }
+        (0, s) => {
+            let _ = write!(
+                text,
+                "{0} {1} «Juzo | Anti-Spam»",
+                plur_deleted_a(s),
+                plur_mark(s)
+            );
+            let _ = write!(dm, "{0} «Juzo | Anti-Spam»", plur_mark(s).vin());
+        }
+        (i, s) => {
+            let _ = write!(
+                text,
+                "{0} {1} «Juzo | Anti-Spam», и {2} «Juzo | Ignore Command»",
+                plur_deleted_a(s),
+                plur_mark(s),
+                plur_mark(i),
+            );
+            let _ = write!(
+                dm,
+                "{0} «Juzo | Anti-Spam», и {1} «Juzo | Ignore Command»",
+                plur_mark(s).vin(),
+                plur_mark(i).vin()
+            );
+        }
+    };
+
+    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
+        .await?;
 
     let _ = bot
         .send(
             JuzoAnswer::<SendMessage>::to(&message)
-                .text(format!("🗓 Вам удалили ",))
+                .text(dm)
                 .chat_id(user.ids.0)
                 .business_connection_id_option::<&str>(None)
                 .reply_parameters_option::<ReplyParameters>(None),
