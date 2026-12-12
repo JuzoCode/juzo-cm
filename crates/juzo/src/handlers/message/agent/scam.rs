@@ -85,7 +85,7 @@ pub async fn add(
         return Ok(());
     }
 
-    let _ = db
+    let Ok(_) = db
         .execute_raw(raw_sql!(
             Postgres,
             r#"
@@ -106,7 +106,17 @@ pub async fn add(
                 added = EXTRACT(EPOCH FROM NOW())
             "#
         ))
-        .await;
+        .await
+    else {
+        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+            "{0} <a href='{1}'>{2}</a> не был занесён в базу скама.",
+            smail_warning(true),
+            user.link(),
+            user.full_name(),
+        )))
+        .await?;
+        return Ok(());
+    };
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
         "{0} <a href='{1}'>{2}</a> занесён в «Juzo | Scam System»",

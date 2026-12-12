@@ -377,7 +377,7 @@ pub async fn scam(
             ) f
             LEFT JOIN u
                 ON f.is_agent AND u.user_ids = a3.agents_ids
-            WHERE a3.user_ids = {user.ids} AND a3.function = 2
+            WHERE a3.user_ids = {user.ids} AND a3.function = 0
             "#
         ))
         .await

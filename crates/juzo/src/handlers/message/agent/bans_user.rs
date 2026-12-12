@@ -95,7 +95,6 @@ async fn show_core(
                 ON u.user_ids = a3.agents_ids
             WHERE
                 a3.user_ids = {user.ids}
-                AND a3.function <> 0
             "#
         )),
         db.query_all_raw(raw_sql!(
@@ -232,6 +231,7 @@ async fn show_core(
         };
 
         let (smail, f) = match function {
+            0 => ("🗓", "В скам-базе"),
             1 => ("🤐", "В режиме игнора команд"),
             2 => ("📛", "Находится в базе «Джузо-антиспам»"),
             _ => unsafe { unreachable() },

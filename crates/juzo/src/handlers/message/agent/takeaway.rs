@@ -160,28 +160,30 @@ pub async fn delete(
             Postgres,
             r#"
             WITH victims AS (
-                SELECT x.ids, f.fn
-                FROM (VALUES (1), (2)) f(fn)
+                SELECT x.tid
+                FROM (
+                    SELECT fn
+                    FROM (VALUES (1), (2)) v(fn)
+                    WHERE (fn & {function}) <> 0
+                ) f
                 CROSS JOIN LATERAL (
-                    SELECT ids
+                    SELECT ctid AS tid
                     FROM a2
                     WHERE user_ids = {user.ids}
                         AND function = f.fn
-                        AND removed >= EXTRACT(EPOCH FROM NOW()) - 172800
+                        AND removed >= EXTRACT(EPOCH FROM NOW())::bigint - 172800
                     ORDER BY removed DESC
-                    LIMIT {value}
+                    LIMIT NULLIF({value}, 0)
                 ) x
-                WHERE (f.fn & {function}::int) <> 0
             ),
             del AS (
                 DELETE FROM a2
-                USING victims v
-                WHERE a2.ids = v.ids
-                RETURNING v.fn
+                WHERE ctid = ANY(ARRAY(SELECT tid FROM victims))
+                RETURNING function
             )
             SELECT (
-                LEAST(COUNT(*) FILTER (WHERE fn = 1), 32767)
-                | (LEAST(COUNT(*) FILTER (WHERE fn = 2), 32767) << 16)
+                LEAST(COUNT(*) FILTER (WHERE function = 1), 32767)
+                | (LEAST(COUNT(*) FILTER (WHERE function = 2), 32767) << 16)
             )::int
             FROM del;
             "#
@@ -216,13 +218,14 @@ pub async fn delete(
     let mut dm = String::from("🗓 Вам удалили ");
 
     match (ignore, spam) {
+        // SAFETY: if packed == 0 { ... return Ok(()); }
         (0, 0) => unsafe { core::intrinsics::unreachable() },
         (i, 0) => {
             let _ = write!(
                 text,
                 "{0} {1} «Juzo | Ignore Command»",
                 plur_deleted_a(i),
-                plur_mark(i)
+                plur_mark(i),
             );
             let _ = write!(dm, "{0} «Juzo | Ignore Command»", plur_mark(i).vin());
         }
@@ -231,7 +234,7 @@ pub async fn delete(
                 text,
                 "{0} {1} «Juzo | Anti-Spam»",
                 plur_deleted_a(s),
-                plur_mark(s)
+                plur_mark(s),
             );
             let _ = write!(dm, "{0} «Juzo | Anti-Spam»", plur_mark(s).vin());
         }
@@ -247,7 +250,7 @@ pub async fn delete(
                 dm,
                 "{0} «Juzo | Anti-Spam», и {1} «Juzo | Ignore Command»",
                 plur_mark(s).vin(),
-                plur_mark(i).vin()
+                plur_mark(i).vin(),
             );
         }
     };
