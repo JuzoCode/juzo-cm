@@ -50,6 +50,7 @@ pub async fn delete(
     };
     let args = result.args::<4>(text);
 
+    // на первое время, доработать
     let (system, value, user): (&str, u16, UserModel) = match args {
         ArgsResult::Some([a1, a2, ..], 1 | 2) => {
             if let Some(link) = ParseTgLink::new(&text[a2]) {
@@ -60,61 +61,69 @@ pub async fn delete(
                     return Ok(());
                 };
                 (&text[a1], 1, found_user)
-            } else if a2.is_empty() {
+            } else {
                 let Some(reply) = message.reply_to_message() else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
-                (&text[a1.start..a2.end], 1, unsafe {
-                    reply
-                        .from()
-                        .unwrap_unchecked()
-                        .into()
-                })
-            } else {
-                return Ok(());
+                (
+                    &text[a1.start..if a2.is_empty() { a1.end } else { a2.end }],
+                    1,
+                    unsafe {
+                        reply
+                            .from()
+                            .unwrap_unchecked()
+                            .into()
+                    },
+                )
             }
         }
-        ArgsResult::Some([a1, a2, a3, a4], 3 | 4) => {
-            let system = &text[a1.start..a2.end];
-
+        ArgsResult::Some([a1, a2, a3, _], 3) => {
             if let Some(link) = ParseTgLink::new(&text[a3]) {
+                let Ok(value) = text[a2].parse() else {
+                    return Ok(());
+                };
                 let Ok(found_user) = user_ind
                     .fetch_user(link)
                     .await
                 else {
                     return Ok(());
                 };
-                (system, 1, found_user)
+                (&text[a1], value, found_user)
             } else {
+                let Some(reply) = message.reply_to_message() else {
+                    return Ok(());
+                };
                 let Ok(value) = text[a3].parse() else {
                     return Ok(());
                 };
-                if a4.is_empty() {
-                    let Some(reply) = message.reply_to_message() else {
-                        return Ok(());
-                    };
-                    // SAFETY: TBA will never return None in message.from().
-                    (system, value, unsafe {
-                        reply
-                            .from()
-                            .unwrap_unchecked()
-                            .into()
-                    })
-                } else {
-                    let Ok(found_user) = user_ind
-                        .search_user(&text[a4])
-                        .await
-                    else {
-                        return Ok(());
-                    };
-                    (system, value, found_user)
-                }
+                // SAFETY: TBA will never return None in message.from().
+                (&text[a1], value, unsafe {
+                    reply
+                        .from()
+                        .unwrap_unchecked()
+                        .into()
+                })
             }
+        }
+        ArgsResult::Some([a1, a2, a3, a4], 4) => {
+            let Ok(value) = text[a3].parse() else {
+                return Ok(());
+            };
+            let Ok(found_user) = user_ind
+                .search_user(&text[a4])
+                .await
+            else {
+                return Ok(());
+            };
+            (&text[a1.start..a2.end], value, found_user)
         }
         ArgsResult::None => unsafe { core::intrinsics::unreachable() },
         _ => return Ok(()),
     };
+
+    #[cfg(debug_assertions)]
+    println!("value: {value}, system: {system}");
 
     let mut function = 0i16;
     let mut key = 1u64;
@@ -143,19 +152,7 @@ pub async fn delete(
         }
     }
 
-    // Увы, я не могу это дать в релиз
-    #[cfg(not(debug_assertions))]
-    {
-        bot.send(
-            JuzoAnswer::<SendMessage>::to(&message)
-                .text(format!("{0} Ты не пройдешь!", smail_pensil(true))),
-        )
-        .await?;
-
-        return Ok(());
-    }
-
-    let row = db
+    let Ok(Some(row)) = db
         .query_one_raw(raw_sql!(
             Postgres,
             r#"
@@ -189,8 +186,9 @@ pub async fn delete(
             "#
         ))
         .await
-        .unwrap()
-        .unwrap();
+    else {
+        return Ok(());
+    };
 
     let packed = unsafe {
         row.try_get_by_index::<i32>(0)
@@ -241,14 +239,14 @@ pub async fn delete(
         (i, s) => {
             let _ = write!(
                 text,
-                "{0} {1} «Juzo | Anti-Spam», и {2} «Juzo | Ignore Command»",
+                "{0} {1} «Juzo | Anti-Spam» и {2} «Juzo | Ignore Command»",
                 plur_deleted_a(s),
                 plur_mark(s),
                 plur_mark(i),
             );
             let _ = write!(
                 dm,
-                "{0} «Juzo | Anti-Spam», и {1} «Juzo | Ignore Command»",
+                "{0} «Juzo | Anti-Spam» и {1} «Juzo | Ignore Command»",
                 plur_mark(s).vin(),
                 plur_mark(i).vin(),
             );

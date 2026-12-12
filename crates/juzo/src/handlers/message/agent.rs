@@ -1,4 +1,4 @@
-use juzo_core::filters::{Command, FloodKind, FloodWait};
+use juzo_core::filters::Command;
 use telers::{
     Router,
     event::telegram::Handler,
@@ -51,9 +51,7 @@ pub fn routers() -> Router {
                 Handler::new(scam::delete).filter(Command::one("-скам").no_prefix()),
                 Handler::new(spam::add).filter(Command::many(&["+ас", "+спам"]).no_prefix()),
                 Handler::new(spam::delete).filter(Command::many(&["-ас", "-спам"]).no_prefix()),
-                Handler::new(takeaway::delete)
-                    .filter(Command::one("-вынос").no_prefix())
-                    .filter(FloodWait::user(FloodKind::Takeaway).second(120)),
+                Handler::new(takeaway::delete).filter(Command::one("-вынос").no_prefix()),
                 Handler::new(bag::yes).filter(Command::one("обнулить")),
                 Handler::new(module::show_add_parent)
                     .filter(Command::one("+!модуль раздел").no_prefix()),
