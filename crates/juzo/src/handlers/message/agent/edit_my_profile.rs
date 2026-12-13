@@ -31,23 +31,44 @@ pub async fn yes(
         return Ok(());
     }
 
-    let Some(photo) = message
+    let bytes = if let Some(photo) = message
         .photo()
         .and_then(|p| p.last())
-    else {
+    {
+        bot.download(photo)
+            .await?
+            .bytes()
+            .await?
+    } else if let Some(document) = message.document() {
+        let is_jpg = document
+            .file_name
+            .as_deref()
+            .is_some_and(|name| {
+                name.len() >= 4 && name.as_bytes()[name.len() - 4..].eq_ignore_ascii_case(b".jpg")
+            });
+
+        if !is_jpg {
+            bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+                "{0} Файл должен быть в формате <code>.jpg</code>.",
+                smail_pensil(true)
+            )))
+            .await?;
+            return Ok(());
+        }
+
+        bot.download(document)
+            .await?
+            .bytes()
+            .await?
+    } else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} Ради приличия прикрепите к сообщению какую-нибудь фотографию.",
+            "{0} Ради приличия прикрепите к сообщению <b>фотографию</b> или <code>.jpg</code> \
+             файл.",
             smail_pensil(true)
         )))
         .await?;
         return Ok(());
     };
-
-    let bytes = bot
-        .download(photo)
-        .await?
-        .bytes()
-        .await?;
 
     bot.send(SetMyProfilePhoto::new(InputProfilePhotoStatic::new(
         InputFile::buffered(bytes),
