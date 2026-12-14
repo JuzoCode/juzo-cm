@@ -38,7 +38,7 @@ pub async fn yes(
     let comment = &text[result.first_line];
     let chat_ids = arch.chat_ids.0;
 
-    let (duration, user): (&str, UserModel) = match args {
+    let (system, user): (&str, UserModel) = match args {
         ArgsResult::Some(args, len) => {
             let last = args[len - 1];
 
@@ -51,26 +51,24 @@ pub async fn yes(
                 };
                 (&text[args[0].start..last.start], found_user)
             } else {
-                let Some(reply) = message.reply_to_message() else {
+                let Some(r) = message.reply_to_message() else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
                 (&text[args[0].start..last.end], unsafe {
-                    reply
-                        .from()
+                    r.from()
                         .unwrap_unchecked()
                         .into()
                 })
             }
         }
         ArgsResult::None => {
-            let Some(reply) = message.reply_to_message() else {
+            let Some(r) = message.reply_to_message() else {
                 return Ok(());
             };
             // SAFETY: TBA will never return None in message.from().
             ("навсегда", unsafe {
-                reply
-                    .from()
+                r.from()
                     .unwrap_unchecked()
                     .into()
             })
@@ -118,7 +116,7 @@ pub async fn yes(
             .unwrap_unchecked()
     };
 
-    let Some(delta) = add_datetime(now, duration) else {
+    let Some(delta) = add_datetime(now, system) else {
         return Ok(());
     };
 

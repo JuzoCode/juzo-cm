@@ -41,22 +41,21 @@ async fn up_core(
                 };
                 (default_value, found_user)
             } else if a1.is_empty() {
-                let Some(reply) = message.reply_to_message() else {
+                let Some(r) = message.reply_to_message() else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
                 (
                     default_value,
                     UserModel::new(
-                        reply
-                            .from()
+                        r.from()
                             .unwrap_unchecked(),
                     )
                     .db(&db)
                     .await,
                 )
             } else if default_value <= 1 {
-                let Some(reply) = message.reply_to_message() else {
+                let Some(r) = message.reply_to_message() else {
                     return Ok(());
                 };
                 let Ok(value) = text[a1].parse() else {
@@ -66,8 +65,7 @@ async fn up_core(
                 (
                     value,
                     UserModel::new(
-                        reply
-                            .from()
+                        r.from()
                             .unwrap_unchecked(),
                     )
                     .db(&db)
@@ -91,14 +89,13 @@ async fn up_core(
                 };
                 (value, found_user)
             } else {
-                let Some(reply) = message.reply_to_message() else {
+                let Some(r) = message.reply_to_message() else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
                 (value, unsafe {
                     UserModel::new(
-                        reply
-                            .from()
+                        r.from()
                             .unwrap_unchecked(),
                     )
                     .db(&db)
@@ -108,13 +105,12 @@ async fn up_core(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => {
-            let Some(reply) = message.reply_to_message() else {
+            let Some(r) = message.reply_to_message() else {
                 return Ok(());
             };
             (default_value, unsafe {
                 UserModel::new(
-                    reply
-                        .from()
+                    r.from()
                         .unwrap_unchecked(),
                 )
                 .db(&db)

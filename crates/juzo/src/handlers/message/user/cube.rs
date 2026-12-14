@@ -46,7 +46,7 @@ pub async fn start(
     
     sleep(Duration::from_secs_f32(3.5)).await;
 
-    let msg_opponent = juzo.reply(
+    let msg_opponent = juzo.r(
         format!("🎲 Второй бросок кубика совершает <b>{opponent_full_name}</b>")
     ).reply_to(message_id).await.unwrap();
  

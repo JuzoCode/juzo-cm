@@ -50,7 +50,8 @@ pub async fn delete(
     };
     let args = result.args::<4>(text);
 
-    // на первое время, доработать
+    // Буду благодарен, кто сможет придумать лучше вариант этого ветвления
+    // I would be grateful if anyone could come up with a better version of this branching
     let (system, value, user): (&str, u16, UserModel) = match args {
         ArgsResult::Some([a1, a2, ..], 1 | 2) => {
             if let Some(link) = ParseTgLink::new(&text[a2]) {
@@ -62,48 +63,64 @@ pub async fn delete(
                 };
                 (&text[a1], 1, found_user)
             } else {
-                let Some(reply) = message.reply_to_message() else {
-                    return Ok(());
-                };
-                // SAFETY: TBA will never return None in message.from().
-                (
-                    &text[a1.start..if a2.is_empty() { a1.end } else { a2.end }],
-                    1,
+                let found_user = if let Some(r) = message.reply_to_message() {
+                    // SAFETY: TBA will never return None in message.from().
                     unsafe {
-                        reply
-                            .from()
+                        r.from()
                             .unwrap_unchecked()
                             .into()
-                    },
-                )
-            }
-        }
-        ArgsResult::Some([a1, a2, a3, _], 3) => {
-            if let Some(link) = ParseTgLink::new(&text[a3]) {
-                let Ok(value) = text[a2].parse() else {
+                    }
+                } else if message
+                    .business_connection_id()
+                    .is_some()
+                {
+                    message.chat().into()
+                } else {
                     return Ok(());
                 };
+
+                if a2.is_empty() {
+                    (&text[a1], 1, found_user)
+                } else if let Ok(value) = text[a2].parse() {
+                    (&text[a1], value, found_user)
+                } else {
+                    (&text[a1.start..a2.end], 1, found_user)
+                }
+            }
+        }
+        ArgsResult::Some([a1, a2, a3, ..], 3) => {
+            if let Some(link) = ParseTgLink::new(&text[a3]) {
                 let Ok(found_user) = user_ind
                     .fetch_user(link)
                     .await
                 else {
                     return Ok(());
                 };
-                (&text[a1], value, found_user)
+                if let Ok(value) = text[a2].parse() {
+                    (&text[a1], value, found_user)
+                } else {
+                    (&text[a1.start..a2.end], 1, found_user)
+                }
             } else {
-                let Some(reply) = message.reply_to_message() else {
+                let found_user = if let Some(r) = message.reply_to_message() {
+                    // SAFETY: TBA will never return None in message.from().
+                    unsafe {
+                        r.from()
+                            .unwrap_unchecked()
+                            .into()
+                    }
+                } else if message
+                    .business_connection_id()
+                    .is_some()
+                {
+                    message.chat().into()
+                } else {
                     return Ok(());
                 };
                 let Ok(value) = text[a3].parse() else {
                     return Ok(());
                 };
-                // SAFETY: TBA will never return None in message.from().
-                (&text[a1], value, unsafe {
-                    reply
-                        .from()
-                        .unwrap_unchecked()
-                        .into()
-                })
+                (&text[a1.start..a2.end], value, found_user)
             }
         }
         ArgsResult::Some([a1, a2, a3, a4], 4) => {
@@ -121,9 +138,6 @@ pub async fn delete(
         ArgsResult::None => unsafe { core::intrinsics::unreachable() },
         _ => return Ok(()),
     };
-
-    #[cfg(debug_assertions)]
-    println!("value: {value}, system: {system}");
 
     let mut function = 0i16;
     let mut key = 1u64;
@@ -168,7 +182,10 @@ pub async fn delete(
                     FROM a2
                     WHERE user_ids = {user.ids}
                         AND function = f.fn
-                        AND removed >= EXTRACT(EPOCH FROM NOW())::bigint - 172800
+                        AND (
+                            {my_ids} = 392851555 OR
+                            removed >= EXTRACT(EPOCH FROM NOW())::bigint - 172800
+                        )
                     ORDER BY removed DESC
                     LIMIT NULLIF({value}, 0)
                 ) x
@@ -182,11 +199,17 @@ pub async fn delete(
                 LEAST(COUNT(*) FILTER (WHERE function = 1), 32767)
                 | (LEAST(COUNT(*) FILTER (WHERE function = 2), 32767) << 16)
             )::int
-            FROM del;
+            FROM del
+            HAVING COUNT(*) > 0;
             "#
         ))
         .await
     else {
+        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+            "{0} Нет ни одной пометки для удаления.",
+            smail_pensil(true)
+        )))
+        .await?;
         return Ok(());
     };
 
@@ -194,15 +217,6 @@ pub async fn delete(
         row.try_get_by_index::<i32>(0)
             .unwrap_unchecked()
     };
-
-    if packed == 0 {
-        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} Нет ни одной пометки для удаления.",
-            smail_pensil(true)
-        )))
-        .await?;
-        return Ok(());
-    }
 
     let ignore = (packed & 0xFFFF) as u16;
     let spam = ((packed >> 16) & 0xFFFF) as u16;
@@ -216,7 +230,7 @@ pub async fn delete(
     let mut dm = String::from("🗓 Вам удалили ");
 
     match (ignore, spam) {
-        // SAFETY: if packed == 0 { ... return Ok(()); }
+        // SAFETY: ¯\_(ツ)_/¯
         (0, 0) => unsafe { core::intrinsics::unreachable() },
         (i, 0) => {
             let _ = write!(

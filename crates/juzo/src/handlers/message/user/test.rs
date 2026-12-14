@@ -247,7 +247,7 @@ pub async fn time_sms(
             ("Входное UNIX-время", value, message.reply_to_message())
         }
         ArgsResult::None => {
-            let Some(reply) = message.reply_to_message() else {
+            let Some(r) = message.reply_to_message() else {
                 bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
                     "{0} Для показа времени, ответьте на любое сообщение.",
                     smail_pensil(true)
@@ -256,10 +256,10 @@ pub async fn time_sms(
                 return Ok(());
             };
 
-            let (label, value) = reply
+            let (label, value) = r
                 .forward_origin()
                 .map_or(
-                    ("Время отправления сообщения", reply.date()),
+                    ("Время отправления сообщения", r.date()),
                     |f| {
                         (
                             "Исходное время отправления пересланного сообщения",
@@ -268,7 +268,7 @@ pub async fn time_sms(
                     },
                 );
 
-            (label, value, Some(reply))
+            (label, value, Some(r))
         }
         ArgsResult::Unk => return Ok(()),
     };
@@ -287,8 +287,8 @@ pub async fn time_sms(
          format='T'>juzo</tg-time>"
     ));
 
-    if let Some(reply) = reply_to {
-        answer = answer.reply_parameters(ReplyParameters::new().message_id(reply.message_id()));
+    if let Some(r) = reply_to {
+        answer = answer.reply_parameters(ReplyParameters::new().message_id(r.message_id()));
     }
 
     bot.send(answer).await?;
@@ -354,7 +354,7 @@ pub async fn show_thread_link(
         return Ok(());
     };
 
-    let Some(reply) = message.reply_to_message() else {
+    let Some(r) = message.reply_to_message() else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "{0} Вы не сделали ответ ни на какое сообщение.",
             smail_pensil(true)
@@ -363,10 +363,10 @@ pub async fn show_thread_link(
         return Ok(());
     };
 
-    let thread_ids = reply
+    let thread_ids = r
         .message_thread_id()
-        .unwrap_or(reply.message_id());
-    let reply_ids = reply.message_id();
+        .unwrap_or(r.message_id());
+    let reply_ids = r.message_id();
 
     let chat_ids = ChatIds(message.chat().id()).some();
 

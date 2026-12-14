@@ -62,8 +62,8 @@ pub async fn yes(
             .await?
     } else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} Ради приличия прикрепите к сообщению <b>фотографию</b> или <code>.jpg</code> \
-             файл.",
+            "{0} Ради приличия прикрепите к сообщению <b>фотографию</b> или <b>файл</b> \
+             <code>.jpg</code>.",
             smail_pensil(true)
         )))
         .await?;

@@ -49,7 +49,7 @@ pub async fn sweets(
                 };
                 (value, found_user)
             } else {
-                let Some(reply) = message.reply_to_message() else {
+                let Some(r) = message.reply_to_message() else {
                     return Ok(());
                 };
                 let Some(value) = parse_amount(&text[args[0].start..last.end]) else {
@@ -58,8 +58,7 @@ pub async fn sweets(
                 // SAFETY: TBA will never return None in message.from().
                 (value, unsafe {
                     UserModel::new(
-                        reply
-                            .from()
+                        r.from()
                             .unwrap_unchecked(),
                     )
                     .db(&db)
@@ -297,7 +296,7 @@ pub async fn gold(
                 };
                 (value, found_user)
             } else {
-                let Some(reply) = message.reply_to_message() else {
+                let Some(r) = message.reply_to_message() else {
                     return Ok(());
                 };
                 let Some(value) = parse_amount(&text[args[0].start..last.end]) else {
@@ -306,8 +305,7 @@ pub async fn gold(
                 // SAFETY: TBA will never return None in message.from().
                 (value, unsafe {
                     UserModel::new(
-                        reply
-                            .from()
+                        r.from()
                             .unwrap_unchecked(),
                     )
                     .db(&db)
@@ -543,7 +541,7 @@ pub async fn score(
                 };
                 (value, found_user)
             } else {
-                let Some(reply) = message.reply_to_message() else {
+                let Some(r) = message.reply_to_message() else {
                     return Ok(());
                 };
                 let Some(value) = parse_amount(&text[args[0].start..last.end]) else {
@@ -552,8 +550,7 @@ pub async fn score(
                 // SAFETY: TBA will never return None in message.from().
                 (value, unsafe {
                     UserModel::new(
-                        reply
-                            .from()
+                        r.from()
                             .unwrap_unchecked(),
                     )
                     .db(&db)

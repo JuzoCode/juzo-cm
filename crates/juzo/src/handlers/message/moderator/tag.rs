@@ -51,13 +51,12 @@ pub async fn add(
                 };
                 (tag, found_user)
             } else {
-                let Some(reply) = message.reply_to_message() else {
+                let Some(r) = message.reply_to_message() else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
                 (tag, unsafe {
-                    reply
-                        .from()
+                    r.from()
                         .unwrap_unchecked()
                         .into()
                 })
