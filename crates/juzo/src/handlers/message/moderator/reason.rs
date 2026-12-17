@@ -46,7 +46,15 @@ pub async fn info(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 (
                     r.from()
                         .unwrap_unchecked(),
@@ -235,7 +243,15 @@ pub async fn info_mute(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 r.from()
                     .unwrap_unchecked()
                     .into()
@@ -322,7 +338,15 @@ pub async fn scam(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 r.from()
                     .unwrap_unchecked()
                     .into()
@@ -470,7 +494,15 @@ pub async fn _warn_list(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 r.from()
                     .unwrap_unchecked()
                     .into()

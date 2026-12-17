@@ -41,7 +41,15 @@ async fn up_core(
                 };
                 (default_value, found_user)
             } else if a1.is_empty() {
-                let Some(r) = message.reply_to_message() else {
+                let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    })
+                else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
@@ -55,7 +63,15 @@ async fn up_core(
                     .await,
                 )
             } else if default_value <= 1 {
-                let Some(r) = message.reply_to_message() else {
+                let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    })
+                else {
                     return Ok(());
                 };
                 let Ok(value) = text[a1].parse() else {
@@ -89,7 +105,15 @@ async fn up_core(
                 };
                 (value, found_user)
             } else {
-                let Some(r) = message.reply_to_message() else {
+                let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    })
+                else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
@@ -105,7 +129,15 @@ async fn up_core(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => {
-            let Some(r) = message.reply_to_message() else {
+            let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            else {
                 return Ok(());
             };
             (default_value, unsafe {
@@ -306,7 +338,15 @@ pub async fn down(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 UserModel::new(
                     r.from()
                         .unwrap_unchecked(),
@@ -453,7 +493,15 @@ pub async fn remove(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 UserModel::new(
                     r.from()
                         .unwrap_unchecked(),

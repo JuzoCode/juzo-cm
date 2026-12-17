@@ -43,7 +43,14 @@ async fn buy_core<'a>(
                 let Ok(value) = text[a1].parse() else {
                     return None;
                 };
-                let found_user = if let Some(r) = message.reply_to_message() {
+                let found_user = if let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    }) {
                     // SAFETY: TBA will never return None in message.from().
                     r.from()
                         .unwrap_unchecked()
@@ -56,7 +63,14 @@ async fn buy_core<'a>(
                 };
                 Some((value, found_user))
             } else {
-                let found_user = if let Some(r) = message.reply_to_message() {
+                let found_user = if let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    }) {
                     // SAFETY: TBA will never return None in message.from().
                     r.from()
                         .unwrap_unchecked()
@@ -72,7 +86,14 @@ async fn buy_core<'a>(
         },
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            let found_user = if let Some(r) = message.reply_to_message() {
+            let found_user = if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                }) {
                 r.from()
                     .unwrap_unchecked()
                     .into()

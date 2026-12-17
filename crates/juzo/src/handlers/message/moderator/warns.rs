@@ -47,7 +47,15 @@ pub async fn add(
                 };
                 (&text[args[0].start..last.start], found_user)
             } else {
-                let Some(r) = message.reply_to_message() else {
+                let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    })
+                else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
@@ -59,7 +67,15 @@ pub async fn add(
             }
         }
         ArgsResult::None => {
-            let Some(r) = message.reply_to_message() else {
+            let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            else {
                 return Ok(());
             };
             // SAFETY: TBA will never return None in message.from().
@@ -269,7 +285,14 @@ pub async fn delete(
                 };
                 (1, found_user)
             } else if !a1.is_empty() {
-                let found_user = if let Some(r) = message.reply_to_message() {
+                let found_user = if let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    }) {
                     // SAFETY: TBA will never return None in message.from().
                     r.from()
                         .unwrap_unchecked()
@@ -289,7 +312,14 @@ pub async fn delete(
         },
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            let found_user = if let Some(r) = message.reply_to_message() {
+            let found_user = if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                }) {
                 r.from()
                     .unwrap_unchecked()
                     .into()

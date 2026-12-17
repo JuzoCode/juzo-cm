@@ -63,7 +63,14 @@ pub async fn delete(
                 };
                 (&text[a1], 1, found_user)
             } else {
-                let found_user = if let Some(r) = message.reply_to_message() {
+                let found_user = if let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    }) {
                     // SAFETY: TBA will never return None in message.from().
                     unsafe {
                         r.from()
@@ -102,7 +109,14 @@ pub async fn delete(
                     (&text[a1.start..a2.end], 1, found_user)
                 }
             } else {
-                let found_user = if let Some(r) = message.reply_to_message() {
+                let found_user = if let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    }) {
                     // SAFETY: TBA will never return None in message.from().
                     unsafe {
                         r.from()

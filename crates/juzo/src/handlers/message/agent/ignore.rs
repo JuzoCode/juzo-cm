@@ -55,7 +55,15 @@ pub async fn add(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 r.from()
                     .unwrap_unchecked()
                     .into()
@@ -176,7 +184,15 @@ async fn delete_core(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 r.from()
                     .unwrap_unchecked()
                     .into()

@@ -247,7 +247,15 @@ pub async fn time_sms(
             ("Входное UNIX-время", value, message.reply_to_message())
         }
         ArgsResult::None => {
-            let Some(r) = message.reply_to_message() else {
+            let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            else {
                 bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
                     "{0} Для показа времени, ответьте на любое сообщение.",
                     smail_pensil(true)

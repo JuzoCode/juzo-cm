@@ -49,7 +49,15 @@ pub async fn sweets(
                 };
                 (value, found_user)
             } else {
-                let Some(r) = message.reply_to_message() else {
+                let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    })
+                else {
                     return Ok(());
                 };
                 let Some(value) = parse_amount(&text[args[0].start..last.end]) else {
@@ -296,7 +304,15 @@ pub async fn gold(
                 };
                 (value, found_user)
             } else {
-                let Some(r) = message.reply_to_message() else {
+                let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    })
+                else {
                     return Ok(());
                 };
                 let Some(value) = parse_amount(&text[args[0].start..last.end]) else {
@@ -541,7 +557,15 @@ pub async fn score(
                 };
                 (value, found_user)
             } else {
-                let Some(r) = message.reply_to_message() else {
+                let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    })
+                else {
                     return Ok(());
                 };
                 let Some(value) = parse_amount(&text[args[0].start..last.end]) else {

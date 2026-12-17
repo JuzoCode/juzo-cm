@@ -59,7 +59,15 @@ pub async fn yes(
                 };
                 (&text[args[0].start..last.start], found_user)
             } else {
-                let Some(r) = message.reply_to_message() else {
+                let Some(r) = message
+                    .reply_to_message()
+                    .filter(|r| {
+                        Some(r.message_id()) != message.message_thread_id()
+                            && !r
+                                .is_automatic_forward()
+                                .unwrap_or(false)
+                    })
+                else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
@@ -71,7 +79,15 @@ pub async fn yes(
             }
         }
         ArgsResult::None => {
-            let Some(r) = message.reply_to_message() else {
+            let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            else {
                 return Ok(());
             };
             // SAFETY: TBA will never return None in message.from().
@@ -315,7 +331,15 @@ pub async fn no(
         }
         // SAFETY: TBA will never return None in message.from().
         ArgsResult::None => unsafe {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 r.from()
                     .unwrap_unchecked()
                     .into()

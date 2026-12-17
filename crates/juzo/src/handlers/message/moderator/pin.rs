@@ -28,7 +28,15 @@ pub async fn yes(
             value
         }
         ArgsResult::None => {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 r.message_id()
             } else {
                 return Ok(());
@@ -78,7 +86,15 @@ pub async fn no(
             value
         }
         ArgsResult::None => {
-            if let Some(r) = message.reply_to_message() {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
                 r.message_id()
             } else {
                 return Ok(());
