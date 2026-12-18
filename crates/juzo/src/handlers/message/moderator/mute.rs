@@ -209,30 +209,28 @@ pub async fn yes(
         return Ok(());
     };
 
-    let mut text = format!(
-        "🔴 <a href='{0}'>{1}</a> получает мут ",
-        user.link(),
-        user.full_name()
-    );
-
-    if until == 0 {
-        text.push_str("навсегда");
+    let mut text = if until == 0 {
+        format!(
+            "🔴 <a href='{0}'>{1}</a> получает бан навсегда.<blockquote expandable><b>Модератор: \
+             </b><a href='{2}'>{3}</a>",
+            user.link(),
+            user.full_name(),
+            iam.link(),
+            iam.full_name(),
+        )
     } else {
-        let _ = write!(
-            text,
-            "на {0}",
+        format!(
+            "🔴 <a href='{0}'>{1}</a> получает бан на {2}.<blockquote expandable><b>Модератор: \
+             </b><a href='{3}'>{4}</a>",
+            user.link(),
+            user.full_name(),
             TimeFormatted::<Utc>::new(until)
                 .until_at(now_ts)
-                .case(Case::Vin)
-        );
-    }
-
-    let _ = writeln!(
-        text,
-        ".<blockquote expandable><b>Модератор: </b><a href='{0}'>{1}</a>",
-        iam.link(),
-        iam.full_name()
-    );
+                .case(Case::Vin),
+            iam.link(),
+            iam.full_name(),
+        )
+    };
 
     if !comment.is_empty() {
         let _ = writeln!(text, "<b>Причина: </b>{comment}</blockquote>");

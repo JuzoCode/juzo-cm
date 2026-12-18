@@ -91,23 +91,19 @@ pub async fn info(
                     'tg://openmessage/user_id=' || c8.moder_ids::text
                 ),
                 u.full_name
-            FROM (
-                SELECT rank, added, removed, sms_ids, reason, moder_ids, user_ids
-                FROM c8
-                WHERE user_ids = {user.ids}
-                    AND chat_ids = {chat_ids}
-                    AND is_ban
-                    AND (removed = 0 OR removed > EXTRACT(EPOCH FROM NOW())::bigint)
-            ) AS c8
-            FULL JOIN (
-                SELECT user_ids, reason
-                FROM a3
-                WHERE user_ids = {user.ids}
-                    AND function = 2
-            ) AS a3
-                ON a3.user_ids = c8.user_ids
+            FROM (SELECT {user.ids} AS user_ids) AS p
+            LEFT JOIN c8
+                ON c8.user_ids = p.user_ids
+                AND c8.chat_ids = {chat_ids}
+                AND c8.is_ban
+                AND (c8.removed = 0 OR c8.removed > EXTRACT(EPOCH FROM NOW())::bigint)
+            LEFT JOIN a3
+                ON a3.user_ids = p.user_ids
+                AND a3.function = 2
             LEFT JOIN u
                 ON u.user_ids = c8.moder_ids
+            WHERE c8.user_ids IS NOT NULL
+                OR a3.user_ids IS NOT NULL
             "#
         ))
         .await
@@ -138,10 +134,13 @@ pub async fn info(
     );
 
     if let Some(reason) = spam_reason {
-        text.push_str("<br>* Находится в базе <b>«Джузо-антиспам»</b>");
-
-        if !reason.is_empty() {
-            let _ = write!(text, ", c причиной: <i>{reason}</i>");
+        if reason.is_empty() {
+            text.push_str("<br>* Находится в базе <b>«Джузо-антиспам»</b>");
+        } else {
+            let _ = write!(
+                text,
+                "<br>* Находится в базе <b>«Джузо-антиспам»</b>, c причиной: <i>{reason}</i>"
+            );
         }
     }
 
@@ -162,38 +161,48 @@ pub async fn info(
             )
         };
 
-        if removed == 0 {
-            let _ = write!(
-                text,
-                "<br><br><b>❗️ Забанен <tg-button type='url' style='danger' url='https://t.me/c/{0}/{sms_ids}'>навсегда",
-                chat_ids.some(),
-            );
+        let _ = if removed == 0 {
+            // SAFETY: ban_reason = Some(...) guarantees that Some(...)
+            unsafe {
+                write!(
+                    text,
+                    "<br><br><b>❗️ Забанен <tg-button type='url' style='danger' \
+                     url='https://t.me/c/{0}/{sms_ids}'>навсегда</tg-button> \
+                     ({1})</b><blockquote expandable><b>Модератор: </b><a \
+                     href='{2}'>{3}</a><br><b>Когда: </b>{4}",
+                    chat_ids.some(),
+                    row.try_get_by_index::<i16>(5)
+                        .unwrap_unchecked(),
+                    row.try_get_by_index::<String>(6)
+                        .unwrap_unchecked(),
+                    row.try_get_by_index::<String>(7)
+                        .unwrap_unchecked(),
+                    added.format("%d.%m.%Y"),
+                )
+            }
         } else {
-            let _ = write!(
-                text,
-                "<br><br><b>❗️ Забанен на <tg-button type='url' style='danger' url='https://t.me/c/{0}/{sms_ids}'>{1}",
-                chat_ids.some(),
-                TimeFormatted::<Utc>::new(removed)
-                    .until_at(added.timestamp())
-                    .case(Case::Vin),
-            );
-        }
-
-        // SAFETY: ban_reason = Some(...) guarantees that Some(...)
-        unsafe {
-            let _ = write!(
-                text,
-                "</tg-button> ({0})</b><blockquote expandable><b>Модератор: </b><a \
-                 href='{1}'>{2}</a><br><b>Когда: </b>{3}",
-                row.try_get_by_index::<i16>(5)
-                    .unwrap_unchecked(),
-                row.try_get_by_index::<String>(6)
-                    .unwrap_unchecked(),
-                row.try_get_by_index::<String>(7)
-                    .unwrap_unchecked(),
-                added.format("%d.%m.%Y")
-            );
-        }
+            // SAFETY: ban_reason = Some(...) guarantees that Some(...)
+            unsafe {
+                write!(
+                    text,
+                    "<br><br><b>❗️ Забанен на <tg-button type='url' style='danger' \
+                     url='https://t.me/c/{0}/{sms_ids}'>{1}</tg-button> \
+                     ({2})</b><blockquote expandable><b>Модератор: </b><a \
+                     href='{3}'>{4}</a><br><b>Когда: </b>{5}",
+                    chat_ids.some(),
+                    TimeFormatted::<Utc>::new(removed)
+                        .until_at(added.timestamp())
+                        .case(Case::Vin),
+                    row.try_get_by_index::<i16>(5)
+                        .unwrap_unchecked(),
+                    row.try_get_by_index::<String>(6)
+                        .unwrap_unchecked(),
+                    row.try_get_by_index::<String>(7)
+                        .unwrap_unchecked(),
+                    added.format("%d.%m.%Y"),
+                )
+            }
+        };
 
         if !reason.is_empty() {
             let _ = write!(text, "<br><b>Причина: </b>{reason}</blockquote>");
@@ -278,7 +287,7 @@ pub async fn info_mute(
                 added,
                 removed,
                 sms_ids,
-                reason AS ban_reason,
+                reason,
                 moder_ids
             FROM c8
             WHERE

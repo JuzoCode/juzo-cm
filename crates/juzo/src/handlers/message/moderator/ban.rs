@@ -238,34 +238,38 @@ pub async fn yes(
             .unwrap_or_default()
     };
 
-    let mut text = format!(
-        "🔴 <a href='{0}'>{1}</a> получает бан ",
-        user.link(),
-        user.full_name()
-    );
-
-    if until == 0 {
-        text.push_str("навсегда");
+    let mut text = if until == 0 {
+        format!(
+            "🔴 <a href='{0}'>{1}</a> получает бан навсегда",
+            user.link(),
+            user.full_name(),
+        )
     } else {
-        let _ = write!(
-            text,
-            "на {0}",
+        format!(
+            "🔴 <a href='{0}'>{1}</a> получает бан на {2}",
+            user.link(),
+            user.full_name(),
             TimeFormatted::<Utc>::new(until)
                 .until_at(now_ts)
-                .case(Case::Vin)
-        );
-    }
+                .case(Case::Vin),
+        )
+    };
 
-    if !tg_ban {
-        text.push_str(", <b>без тг-бана</b>");
-    }
-
-    let _ = writeln!(
-        text,
-        ".<blockquote expandable><b>Модератор: </b><a href='{0}'>{1}</a>",
-        iam.link(),
-        iam.full_name()
-    );
+    let _ = if !tg_ban {
+        writeln!(
+            text,
+            ", <b>без тг-бана</b>.<blockquote expandable><b>Модератор: </b><a href='{0}'>{1}</a>",
+            iam.link(),
+            iam.full_name()
+        )
+    } else {
+        writeln!(
+            text,
+            ".<blockquote expandable><b>Модератор: </b><a href='{0}'>{1}</a>",
+            iam.link(),
+            iam.full_name()
+        )
+    };
 
     if !comment.is_empty() {
         let _ = writeln!(text, "<b>Причина: </b>{comment}</blockquote>");

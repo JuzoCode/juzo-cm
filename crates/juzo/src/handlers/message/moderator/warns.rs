@@ -209,28 +209,26 @@ pub async fn add(
         return Ok(());
     };
 
-    let mut text = format!(
-        "🔴 <a href='{0}'>{1}</a> получает предупреждение \n<b>* ",
-        user.link(),
-        user.full_name()
-    );
-
-    if until == 0 {
-        text.push_str("Снимется никогда");
+    let mut text = if until == 0 {
+        format!(
+            "🔴 <a href='{0}'>{1}</a> получает предупреждение \n<b>* Снимется \
+             никогда.</b><blockquote expandable><b>Модератор: </b><a href='{2}'>{3}</a>",
+            user.link(),
+            user.full_name(),
+            iam.link(),
+            iam.full_name(),
+        )
     } else {
-        let _ = write!(
-            text,
-            "До снятия {0}",
-            TimeFormatted::<Utc>::new(until).until_at(now.timestamp())
-        );
-    }
-
-    let _ = writeln!(
-        text,
-        ".</b><blockquote expandable><b>Модератор: </b><a href='{0}'>{1}</a>",
-        iam.link(),
-        iam.full_name()
-    );
+        format!(
+            "🔴 <a href='{0}'>{1}</a> получает предупреждение \n<b>* До снятия \
+             {2}.</b><blockquote expandable><b>Модератор: </b><a href='{3}'>{4}</a>",
+            user.link(),
+            user.full_name(),
+            TimeFormatted::<Utc>::new(until).until_at(now.timestamp()),
+            iam.link(),
+            iam.full_name(),
+        )
+    };
 
     if !comment.is_empty() {
         let _ = write!(text, "<b>Причина: </b>{comment}</blockquote>");
