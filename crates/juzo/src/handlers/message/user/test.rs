@@ -1,6 +1,6 @@
 use core::fmt::Write;
 
-use chrono::{Local, TimeZone};
+use jiff::{Timestamp, tz::TimeZone};
 use juzo_core::{
     common::{emojis::smail_pensil, inflection::plur_mark},
     domain::{ChatIds, UserModel},
@@ -99,83 +99,88 @@ pub async fn my_spam(
     }
     .into();
 
-    let antispam = db
+    let Ok(Some(row)) = db
         .query_one_raw(raw_sql!(
             Postgres,
             r#"
             SELECT
                 a3.reason AS spam_reason,
-                a2.reason AS take_reason,
+                recent.reason AS take_reason,
                 u.full_name,
                 COALESCE(
                     'https://t.me/' || u.username,
-                    'tg://openmessage/user_id=' || a2.agents_ids::text
-                    ) AS link,
-                a2.count,
-                a2.removed
+                    'tg://openmessage/user_id=' || recent.agents_ids::text
+                ) AS link,
+                cnt.count,
+                recent.removed
             FROM (SELECT {iam.ids} AS user_ids) AS base
-            LEFT JOIN (
+            LEFT JOIN LATERAL (
                 SELECT
                     removed,
                     reason,
-                    agents_ids,
-                    COUNT(*) OVER () AS count
+                    agents_ids
                 FROM a2
-                WHERE user_ids = {iam.ids}
+                WHERE user_ids = base.user_ids
                 ORDER BY removed DESC
                 LIMIT 1
-            ) AS a2
+            ) AS recent
+                ON true
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS count
+                FROM a2
+                WHERE user_ids = base.user_ids
+            ) AS cnt
                 ON true
             LEFT JOIN a3
                 ON a3.user_ids = base.user_ids
                 AND a3.function = 2
             LEFT JOIN u
-                ON u.user_ids = a2.agents_ids
+                ON u.user_ids = recent.agents_ids
+            WHERE a3.user_ids IS NOT NULL
+                OR recent.removed IS NOT NULL
             "#
         ))
         .await
-        .ok()
-        .flatten();
+    else {
+        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+            "<b>Баны <a href='{0}'>{1}</a>.</b>\n\n🗓 Вы абсолютно чисты и <b>не имеете \
+             выносов</b> в базе «Джузо-антиспам»",
+            iam.link(),
+            iam.full_name()
+        )))
+        .await?;
+        return Ok(());
+    };
 
-    let spam_reason = antispam
-        .as_ref()
-        .and_then(|row| {
-            row.try_get_by_index::<String>(0)
-                .ok()
-        });
-
-    let take_reason = antispam
-        .as_ref()
-        .and_then(|row| {
-            row.try_get_by_index::<String>(1)
-                .ok()
-        });
+    let (spam_reason, take_reason) = unsafe {
+        (
+            row.try_get_by_index::<Option<String>>(0)
+                .unwrap_unchecked(),
+            row.try_get_by_index::<Option<String>>(1)
+                .unwrap_unchecked(),
+        )
+    };
 
     let mut text = format!(
         "<b>Баны <a href='{0}'>{1}</a>.</b>\n",
         iam.link(),
         iam.full_name()
     );
-    let mut meow = "\n🗓 Вы абсолютно чисты и <b>не имеете выносов</b> в базе «Джузо-антиспам»";
 
     if let Some(reason) = spam_reason {
-        text.push_str("* В базе <b>«Джузо-антиспам»</b>");
-        meow = "\n🗓 Вы <b>не имеете выносов</b> в базе «Джузо-антиспам»";
-
         if !reason.is_empty() {
             let _ = write!(
                 text,
-                ".<blockquote expandable><b>Причина: </b>{reason}</blockquote>\n"
+                "* В базе <b>«Джузо-антиспам»</b>.<blockquote expandable><b>Причина: \
+                 </b>{reason}</blockquote>\n"
             );
         } else {
-            text.push_str("\n");
+            text.push_str("* В базе <b>«Джузо-антиспам»</b>\n");
         }
     }
 
     if let Some(reason) = take_reason {
-        // SAFETY: take_reason = Some(...) guarantees that antispam = Some(...)
-        let row = unsafe { antispam.unwrap_unchecked() };
-
+        // SAFETY: take_reason = Some(...) guarantees that the a2 columns are not NULL
         let (full_name, link, count, removed) = unsafe {
             (
                 row.try_get_by_index::<String>(2)
@@ -184,39 +189,36 @@ pub async fn my_spam(
                     .unwrap_unchecked(),
                 row.try_get_by_index::<i64>(4)
                     .unwrap_unchecked(),
-                Local
-                    .timestamp_opt(
-                        row.try_get_by_index::<i64>(5)
-                            .unwrap_unchecked(),
-                        0,
-                    )
-                    .unwrap(),
+                Timestamp::from_second(
+                    row.try_get_by_index::<i64>(5)
+                        .unwrap_unchecked(),
+                )
+                .unwrap_unchecked()
+                .to_zoned_datetime(TimeZone::system()),
             )
         };
 
-        let _ = write!(
-            text,
-            "\n🗓 Последний вынос из базы <b>«Джузо-антиспам»</b>\n* В сумме <b>{0}",
-            plur_mark(count as u64)
-        );
-
-        if !reason.is_empty() {
-            let _ = write!(
+        let _ = if reason.is_empty() {
+            write!(
                 text,
-                ".</b>\n<blockquote expandable><b>Причина: </b>{reason}\n<b>Модератор: </b><a \
-                 href='{link}'>{full_name}</a> в {0}</blockquote>",
-                removed.format("%d.%m.%Y %H:%M")
-            );
+                "\n🗓 Последний вынос из базы <b>«Джузо-антиспам»</b>\n* В сумме \
+                 <b>{0}.</b>\n<blockquote expandable><b>Модератор: </b><a \
+                 href='{link}'>{full_name}</a> {1}</blockquote>",
+                plur_mark(count as u64),
+                removed.strftime("%d.%m.%Y %H:%M")
+            )
         } else {
-            let _ = write!(
+            write!(
                 text,
-                ".</b>\n<blockquote expandable><b>Модератор: </b><a href='{link}'>{full_name}</a> \
-                 {0}</blockquote>",
-                removed.format("%d.%m.%Y %H:%M")
-            );
-        }
+                "\n🗓 Последний вынос из базы <b>«Джузо-антиспам»</b>\n* В сумме \
+                 <b>{0}.</b>\n<blockquote expandable><b>Причина: </b>{reason}\n<b>Модератор: \
+                 </b><a href='{link}'>{full_name}</a> в {1}</blockquote>",
+                plur_mark(count as u64),
+                removed.strftime("%d.%m.%Y %H:%M")
+            )
+        };
     } else {
-        text.push_str(meow)
+        text.push_str("\n🗓 Вы <b>не имеете выносов</b> в базе «Джузо-антиспам»");
     }
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))

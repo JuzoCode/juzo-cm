@@ -1,11 +1,10 @@
 use core::fmt::Write;
 
-use chrono::Utc;
 use juzo_core::{
     application::{JuzoAgent, UserIndex, UserModel},
     common::emojis::{smail_cross, smail_pensil, smail_tick},
     db::user::{anketa, prelude::UserAnketa},
-    domain::TimeFormatted,
+    domain::Elapsed,
     gender,
 };
 use sea_orm::{ConnectionTrait, EntityTrait, QuerySelect, Set, raw_sql, sea_query::OnConflict};
@@ -199,13 +198,13 @@ async fn show_core(
     if added <= 0 {
         text.push_str("🗓 <b>Во вселенной Джузо</b> не существует");
     } else {
-        let time = TimeFormatted::<Utc>::new(added).from();
+        let time = Elapsed::from(added);
 
         let _ = write!(
             text,
             "🗓 <b>Во вселенной Джузо:</b> с {0} ({time})",
-            time.date()
-                .format("%d.%m.%Y")
+            time.utc()
+                .strftime("%d.%m.%Y")
         );
     };
 
@@ -349,14 +348,14 @@ pub async fn first_appearance(
             user.full_name()
         )
     } else {
-        let time = TimeFormatted::<Utc>::new(added).from();
+        let time = Elapsed::from(added);
 
         format!(
             "🗓 Дата первого появления <a href='{0}'>{1}</a> во вселенной Джузо: {2} ({time})",
             user.link(),
             user.full_name(),
-            time.date()
-                .format("%d.%m.%Y")
+            time.utc()
+                .strftime("%d.%m.%Y")
         )
     };
 

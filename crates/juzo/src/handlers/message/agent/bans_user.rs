@@ -1,6 +1,6 @@
 use core::{fmt::Write, intrinsics::unreachable};
 
-use chrono::{Local, TimeZone};
+use jiff::{Timestamp, tz::TimeZone};
 use juzo_core::{
     application::{JuzoAgent, UserIndex, UserModel},
     common::inflection::plur_mark,
@@ -167,13 +167,12 @@ async fn show_core(
                     .unwrap_unchecked(),
                 row.try_get_by_index::<String>(1)
                     .unwrap_unchecked(),
-                Local
-                    .timestamp_opt(
-                        row.try_get_by_index::<i64>(2)
-                            .unwrap_unchecked(),
-                        0,
-                    )
-                    .unwrap(),
+                Timestamp::from_second(
+                    row.try_get_by_index::<i64>(2)
+                        .unwrap_unchecked(),
+                )
+                .unwrap_unchecked()
+                .to_zoned_datetime(TimeZone::system()),
                 row.try_get_by_index::<i64>(3)
                     .unwrap_unchecked(),
                 row.try_get_by_index::<String>(4)
@@ -200,14 +199,14 @@ async fn show_core(
                 text,
                 "\n<blockquote expandable><b>Причина: </b>{reason}\n<b>Модератор: </b><a \
                  href='{link}'>{full_name}</a> в {0}</blockquote>",
-                removed.format("%d.%m.%Y %H:%M")
+                removed.strftime("%d.%m.%Y %H:%M")
             );
         } else {
             let _ = writeln!(
                 text,
                 "\n<blockquote expandable><b>Модератор: </b><a href='{link}'>{full_name}</a> в \
                  {0}</blockquote>",
-                removed.format("%d.%m.%Y %H:%M")
+                removed.strftime("%d.%m.%Y %H:%M")
             );
         }
     }
@@ -221,14 +220,13 @@ async fn show_core(
                 block
                     .try_get_by_index::<String>(1)
                     .unwrap_unchecked(),
-                Local
-                    .timestamp_opt(
-                        block
-                            .try_get_by_index::<i64>(2)
-                            .unwrap_unchecked(),
-                        0,
-                    )
-                    .unwrap(),
+                Timestamp::from_second(
+                    block
+                        .try_get_by_index::<i64>(2)
+                        .unwrap_unchecked(),
+                )
+                .unwrap_unchecked()
+                .to_zoned_datetime(TimeZone::system()),
                 block
                     .try_get_by_index::<String>(3)
                     .unwrap_unchecked(),
@@ -249,7 +247,7 @@ async fn show_core(
             text,
             "\n{smail} <b>{f}</b>\n<blockquote expandable><b>Модератор: </b><a \
              href='{link}'>{full_name}</a> в {0}",
-            added.format("%d.%m.%Y %H:%M")
+            added.strftime("%d.%m.%Y %H:%M")
         );
 
         if !reason.is_empty() {

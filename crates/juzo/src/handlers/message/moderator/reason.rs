@@ -1,10 +1,10 @@
 use core::fmt::Write;
 
-use chrono::{DateTime, Local, TimeZone, Utc};
+use jiff::{Timestamp, tz::TimeZone};
 use juzo_core::{
     application::{UserIndex, UserModel},
     common::emojis::smail_pensil,
-    domain::{AttachResult, TimeFormatted, pluralize::Case},
+    domain::{AttachResult, Elapsed, pluralize::Case},
 };
 use sea_orm::{ConnectionTrait, raw_sql};
 use telers::{
@@ -91,14 +91,14 @@ pub async fn info(
                     'tg://openmessage/user_id=' || c8.moder_ids::text
                 ),
                 u.full_name
-            FROM (SELECT {user.ids} AS user_ids) AS p
+            FROM (SELECT {user.ids} AS user_ids) AS base
             LEFT JOIN c8
-                ON c8.user_ids = p.user_ids
+                ON c8.user_ids = base.user_ids
                 AND c8.chat_ids = {chat_ids}
                 AND c8.is_ban
                 AND (c8.removed = 0 OR c8.removed > EXTRACT(EPOCH FROM NOW())::bigint)
             LEFT JOIN a3
-                ON a3.user_ids = p.user_ids
+                ON a3.user_ids = base.user_ids
                 AND a3.function = 2
             LEFT JOIN u
                 ON u.user_ids = c8.moder_ids
@@ -150,10 +150,9 @@ pub async fn info(
             (
                 row.try_get_by_index::<i64>(2)
                     .unwrap_unchecked(),
-                DateTime::<Utc>::from_timestamp(
+                Timestamp::from_second(
                     row.try_get_by_index::<i64>(3)
                         .unwrap_unchecked(),
-                    0,
                 )
                 .unwrap_unchecked(),
                 row.try_get_by_index::<i64>(4)
@@ -177,7 +176,7 @@ pub async fn info(
                         .unwrap_unchecked(),
                     row.try_get_by_index::<String>(7)
                         .unwrap_unchecked(),
-                    added.format("%d.%m.%Y"),
+                    added.strftime("%d.%m.%Y"),
                 )
             }
         } else {
@@ -190,16 +189,14 @@ pub async fn info(
                      ({2})</b><blockquote expandable><b>Модератор: </b><a \
                      href='{3}'>{4}</a><br><b>Когда: </b>{5}",
                     chat_ids.some(),
-                    TimeFormatted::<Utc>::new(removed)
-                        .until_at(added.timestamp())
-                        .case(Case::Vin),
+                    Elapsed::until_at(removed, added.as_second()).case(Case::Vin),
                     row.try_get_by_index::<i16>(5)
                         .unwrap_unchecked(),
                     row.try_get_by_index::<String>(6)
                         .unwrap_unchecked(),
                     row.try_get_by_index::<String>(7)
                         .unwrap_unchecked(),
-                    added.format("%d.%m.%Y"),
+                    added.strftime("%d.%m.%Y"),
                 )
             }
         };
@@ -216,6 +213,160 @@ pub async fn info(
             .rich_message(InputRichMessage::new().html(text)),
     )
     .await?;
+
+    Ok(())
+}
+
+pub async fn scam(
+    bot: Bot,
+    message: Message,
+    Extension(db): Extension<DbConn>,
+    Extension(result): Extension<CommandResult>,
+) -> HandlerResult<()> {
+    let user_ind = UserIndex::new(&bot, &db);
+    let module = ModuleChecker::new(&bot, &db);
+
+    // SAFETY: The Command filter will not allow processing of a "None" value.
+    let text = unsafe {
+        message
+            .text()
+            .or_else(|| message.caption())
+            .unwrap_unchecked()
+    };
+    let args = result.args::<1>(text);
+
+    let user: UserModel = match args {
+        ArgsResult::Some([a1], ..) => {
+            let Ok(found_user) = user_ind
+                .search_user(&text[a1])
+                .await
+            else {
+                return Ok(());
+            };
+            found_user
+        }
+        // SAFETY: TBA will never return None in message.from().
+        ArgsResult::None => unsafe {
+            if let Some(r) = message
+                .reply_to_message()
+                .filter(|r| {
+                    Some(r.message_id()) != message.message_thread_id()
+                        && !r
+                            .is_automatic_forward()
+                            .unwrap_or(false)
+                })
+            {
+                r.from()
+                    .unwrap_unchecked()
+                    .into()
+            } else {
+                return Ok(());
+            }
+        },
+        ArgsResult::Unk => return Ok(()),
+    };
+
+    if message
+        .chat()
+        .title()
+        .is_some()
+    {
+        let true = module
+            .check::<12>(ModuleAccess::M(&message))
+            .await
+        else {
+            return Ok(());
+        };
+    }
+
+    // SAFETY: TBA will never return None in message.from().
+    let my_ids = unsafe {
+        message
+            .from()
+            .unwrap_unchecked()
+    }
+    .id;
+
+    let Ok(Some(row)) = db
+        .query_one_raw(raw_sql!(
+            Postgres,
+            r#"
+            SELECT
+                a3.reason,
+                a3.added,
+                COALESCE(u.full_name, ''),
+                COALESCE(
+                    'https://t.me/' || u.username,
+                    'tg://openmessage/user_id=' || a3.agents_ids::text
+                )
+            FROM a3
+            LEFT JOIN u
+                ON u.user_ids = a3.agents_ids
+                AND EXISTS (
+                    SELECT 1
+                    FROM a
+                    WHERE user_ids = {my_ids}
+                        AND mask <> 0
+                )
+            WHERE a3.user_ids = {user.ids}
+                AND a3.function = 0
+            "#
+        ))
+        .await
+    else {
+        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+            "{0} Пользователь не находится в базе скама.",
+            smail_pensil(true)
+        )))
+        .await?;
+        return Ok(());
+    };
+
+    let (reason, added, full_name) = unsafe {
+        (
+            row.try_get_by_index::<String>(0)
+                .unwrap_unchecked(),
+            Timestamp::from_second(
+                row.try_get_by_index::<i64>(1)
+                    .unwrap_unchecked(),
+            )
+            .unwrap_unchecked()
+            .to_zoned_datetime(TimeZone::system()),
+            row.try_get_by_index::<String>(2)
+                .unwrap_unchecked(),
+        )
+    };
+
+    let mut text = if full_name.is_empty() {
+        format!(
+            "🗓 <a href='{0}'>{1}</a> находится в скам-базе.<blockquote expandable><b>Добавлен: \
+             </b>{2}",
+            user.link(),
+            user.full_name(),
+            added.strftime("%d.%m.%Y"),
+        )
+    } else {
+        format!(
+            "🗓 <a href='{0}'>{1}</a> находится в скам-базе.<blockquote expandable><b>Модератор: \
+             </b><a href='{2}'>{full_name}</a> в {3}",
+            user.link(),
+            user.full_name(),
+            unsafe {
+                row.try_get_by_index::<String>(3)
+                    .unwrap_unchecked()
+            },
+            added.strftime("%d.%m.%Y %H:%M"),
+        )
+    };
+
+    if !reason.is_empty() {
+        let _ = write!(text, "\n<b>Причина:</b> {reason}</blockquote>");
+    } else {
+        text.push_str("</blockquote>");
+    }
+
+    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
+        .await?;
 
     Ok(())
 }
@@ -313,162 +464,6 @@ pub async fn info_mute(
         .await?;
         return Ok(());
     };
-
-    Ok(())
-}
-
-pub async fn scam(
-    bot: Bot,
-    message: Message,
-    Extension(db): Extension<DbConn>,
-    Extension(result): Extension<CommandResult>,
-) -> HandlerResult<()> {
-    let user_ind = UserIndex::new(&bot, &db);
-    let module = ModuleChecker::new(&bot, &db);
-
-    // SAFETY: The Command filter will not allow processing of a "None" value.
-    let text = unsafe {
-        message
-            .text()
-            .or_else(|| message.caption())
-            .unwrap_unchecked()
-    };
-    let args = result.args::<1>(text);
-
-    let user: UserModel = match args {
-        ArgsResult::Some([a1], ..) => {
-            let Ok(found_user) = user_ind
-                .search_user(&text[a1])
-                .await
-            else {
-                return Ok(());
-            };
-            found_user
-        }
-        // SAFETY: TBA will never return None in message.from().
-        ArgsResult::None => unsafe {
-            if let Some(r) = message
-                .reply_to_message()
-                .filter(|r| {
-                    Some(r.message_id()) != message.message_thread_id()
-                        && !r
-                            .is_automatic_forward()
-                            .unwrap_or(false)
-                })
-            {
-                r.from()
-                    .unwrap_unchecked()
-                    .into()
-            } else {
-                return Ok(());
-            }
-        },
-        ArgsResult::Unk => return Ok(()),
-    };
-
-    if message
-        .chat()
-        .title()
-        .is_some()
-    {
-        let true = module
-            .check::<12>(ModuleAccess::M(&message))
-            .await
-        else {
-            return Ok(());
-        };
-    }
-
-    // SAFETY: TBA will never return None in message.from().
-    let my_ids = unsafe {
-        message
-            .from()
-            .unwrap_unchecked()
-    }
-    .id;
-
-    let Ok(Some(row)) = db
-        .query_one_raw(raw_sql!(
-            Postgres,
-            r#"
-            SELECT
-                a3.reason,
-                a3.added,
-                COALESCE(u.full_name, ''),
-                COALESCE(
-                    'https://t.me/' || u.username,
-                    'tg://openmessage/user_id=' || a3.agents_ids::text
-                )
-            FROM a3
-            CROSS JOIN (
-                SELECT EXISTS(
-                    SELECT 1
-                    FROM a
-                    WHERE user_ids = {my_ids}
-                        AND mask <> 0
-                ) AS is_agent
-            ) f
-            LEFT JOIN u
-                ON f.is_agent AND u.user_ids = a3.agents_ids
-            WHERE a3.user_ids = {user.ids} AND a3.function = 0
-            "#
-        ))
-        .await
-    else {
-        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} Пользователь не находится в базе скама.",
-            smail_pensil(true)
-        )))
-        .await?;
-        return Ok(());
-    };
-
-    let (reason, added, full_name) = unsafe {
-        (
-            row.try_get_by_index::<String>(0)
-                .unwrap_unchecked(),
-            Local
-                .timestamp_opt(
-                    row.try_get_by_index::<i64>(1)
-                        .unwrap_unchecked(),
-                    0,
-                )
-                .unwrap(),
-            row.try_get_by_index::<String>(2)
-                .unwrap_unchecked(),
-        )
-    };
-
-    let mut text = if full_name.is_empty() {
-        format!(
-            "🗓 <a href='{0}'>{1}</a> находится в скам-базе.<blockquote expandable><b>Добавлен: \
-             </b>{2}",
-            user.link(),
-            user.full_name(),
-            added.format("%d.%m.%Y"),
-        )
-    } else {
-        format!(
-            "🗓 <a href='{0}'>{1}</a> находится в скам-базе.<blockquote expandable><b>Модератор: \
-             </b><a href='{2}'>{full_name}</a> в {3}",
-            user.link(),
-            user.full_name(),
-            unsafe {
-                row.try_get_by_index::<String>(3)
-                    .unwrap_unchecked()
-            },
-            added.format("%d.%m.%Y %H:%M"),
-        )
-    };
-
-    if !reason.is_empty() {
-        let _ = write!(text, "\n<b>Причина:</b> {reason}</blockquote>");
-    } else {
-        text.push_str("</blockquote>");
-    }
-
-    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
-        .await?;
 
     Ok(())
 }

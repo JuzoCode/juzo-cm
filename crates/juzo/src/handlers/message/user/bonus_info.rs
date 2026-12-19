@@ -1,6 +1,5 @@
 use core::fmt::Write;
 
-use chrono::Utc;
 use juzo_core::{
     application::{BonusResult, JuzoBonus},
     common::{
@@ -8,14 +7,13 @@ use juzo_core::{
         inflection::plur_sweets,
     },
     config::PRICE_PREMIUM,
-    db::chat::{prelude::ChatSetting, setting},
-    domain::{AttachResult, TimeFormatted, enums::BonusLog},
+    domain::{AttachResult, Elapsed, enums::BonusLog},
     payloads::{
         base::PayloadType,
         callback::{Callback, CallbackKind},
     },
 };
-use sea_orm::{ActiveValue::Set, EntityTrait, sea_query::OnConflict};
+use sea_orm::{ConnectionTrait, raw_sql};
 use telers::{
     methods::{SendMessage, SendRichMessage},
     types::{InlineKeyboardButton, InlineKeyboardMarkup, InputRichMessage},
@@ -68,22 +66,25 @@ async fn vip_core(
         return Ok(());
     }
 
-    let model = setting::ActiveModel {
-        chat_ids: Set(message
-            .chat()
-            .id()
-            .into()),
-        vip_price: Set(value as i16),
-        ..Default::default()
-    };
+    let chat_ids = message.chat().id();
 
-    let _ = ChatSetting::insert(model)
-        .on_conflict(
-            OnConflict::column(setting::Column::ChatIds)
-                .update_column(setting::Column::VipPrice)
-                .to_owned(),
-        )
-        .exec(&db)
+    let _ = db
+        .execute_raw(raw_sql!(
+            Postgres,
+            r#"
+            INSERT INTO c3 (
+                chat_ids,
+                vip_price
+            )
+            VALUES (
+                {chat_ids},
+                {value}
+            )
+            ON CONFLICT (chat_ids) DO UPDATE SET
+                vip_price = EXCLUDED.vip_price
+            WHERE c3.vip_price IS DISTINCT FROM EXCLUDED.vip_price
+            "#
+        ))
         .await;
 
     let vibe = match value {
@@ -134,12 +135,12 @@ pub async fn premium(
         BonusResult::Expired(removed) => (
             smail_pensil(true),
             "'>Истёкший Premium",
-            Some(("Истёк в", TimeFormatted::<Utc>::new(removed).from())),
+            Some(("Истёк в", Elapsed::from(removed))),
         ),
         BonusResult::Active(removed) => (
             smail_premium(true),
             "success'>Premium",
-            Some(("Действует до", TimeFormatted::<Utc>::new(removed).until())),
+            Some(("Действует до", Elapsed::until(removed))),
         ),
         BonusResult::Unk => ("🗓", "danger'>Обычный", None),
     };
@@ -166,9 +167,8 @@ pub async fn premium(
             text,
             "<br><b>{label}</b> {0} ({time})<br><br>💬 Продлить на месяц, заплатив <b>{1}</b>, \
              можно командой <code>купить премиум</code>",
-            time.date()
-                .with_timezone(&chrono::Local)
-                .format("%d.%m.%Y, %H:%M"),
+            time.local()
+                .strftime("%d.%m.%Y, %H:%M"),
             plur_sweets(PRICE_PREMIUM),
         );
         button = button
@@ -227,12 +227,12 @@ pub async fn vip(
         BonusResult::Expired(removed) => (
             smail_pensil(true),
             "'>Истёкший Premium",
-            Some(("Истёк в", TimeFormatted::<Utc>::new(removed).from())),
+            Some(("Истёк в", Elapsed::from(removed))),
         ),
         BonusResult::Active(removed) => (
             smail_premium(true),
             "success'>Premium",
-            Some(("Действует до", TimeFormatted::<Utc>::new(removed).until())),
+            Some(("Действует до", Elapsed::until(removed))),
         ),
         BonusResult::Unk => ("🗓", "danger'>Обычный", None),
     };

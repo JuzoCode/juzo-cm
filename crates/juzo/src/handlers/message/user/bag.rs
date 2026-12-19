@@ -1,6 +1,5 @@
 use core::{fmt::Write, intrinsics::unreachable};
 
-use chrono::Utc;
 use juzo_core::{
     application::{BonusResult, JuzoBonus, UserIndex, UserModel},
     common::{
@@ -11,7 +10,7 @@ use juzo_core::{
         inflection::{plur_asterisks, plur_gold, plur_score, plur_sweets},
     },
     db::user::{balance, prelude::UserBalance},
-    domain::{TimeFormatted, enums::BonusLog, pluralize::Case},
+    domain::{Elapsed, enums::BonusLog, pluralize::Case},
     gender,
 };
 use sea_orm::{
@@ -252,9 +251,7 @@ async fn show_core(
             let _ = write!(
                 text,
                 "\n{smail} <b>{name}</b> на {0}",
-                TimeFormatted::<Utc>::new(removed)
-                    .from()
-                    .case(Case::Vin)
+                Elapsed::until(removed).case(Case::Vin)
             );
         }
     }

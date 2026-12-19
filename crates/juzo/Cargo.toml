@@ -7,7 +7,7 @@ publish.workspace = true
 
 [dependencies]
 tokio.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 telers.workspace = true
 sea-orm.workspace = true
 

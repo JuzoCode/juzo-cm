@@ -1,6 +1,6 @@
 use core::fmt::Write;
 
-use chrono::{Timelike, Utc};
+use jiff::Timestamp;
 use juzo_core::{
     application::{ParseTgLink, UserIndex, UserModel},
     common::{
@@ -9,7 +9,7 @@ use juzo_core::{
         tools::time::add_datetime,
     },
     db::chat::prelude::ChatBlock,
-    domain::{AttachResult, TimeFormatted},
+    domain::{AttachResult, Elapsed},
 };
 use sea_orm::{ConnectionTrait, EntityTrait, raw_sql};
 use telers::{methods::SendMessage, types::ReplyParameters};
@@ -125,19 +125,15 @@ pub async fn yes(
     }
 
     let sms_ids = message.message_id();
+    let now_ts = Timestamp::now().as_second();
     // SAFETY: ¯\_(ツ)_/¯
-    let now = unsafe {
-        Utc::now()
-            .with_nanosecond(0)
-            .unwrap_unchecked()
-    };
+    let now = unsafe { Timestamp::from_second(now_ts).unwrap_unchecked() };
 
     let Some(delta) = add_datetime(now, system) else {
         return Ok(());
     };
 
-    let now_ts = now.timestamp();
-    let until = delta.timestamp();
+    let until = delta.as_second();
 
     if until == 1 {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
@@ -177,17 +173,12 @@ pub async fn yes(
                 {until},
                 me.rank
             FROM c4 AS me
+            LEFT JOIN c4 AS target
+                ON target.chat_ids = {chat_ids}
+                AND target.user_ids = {user.ids}
             WHERE me.user_ids = {iam.ids}
                 AND me.chat_ids = {chat_ids}
-                AND me.rank > COALESCE(
-                    (
-                        SELECT target.rank
-                        FROM c4 AS target
-                        WHERE target.chat_ids = me.chat_ids
-                            AND target.user_ids = {user.ids}
-                    ),
-                    0
-                )
+                AND me.rank > COALESCE(target.rank, 0)
             ON CONFLICT (user_ids, chat_ids, is_ban) DO UPDATE SET
                 moder_ids = EXCLUDED.moder_ids,
                 sms_ids = EXCLUDED.sms_ids,
@@ -196,7 +187,7 @@ pub async fn yes(
                 removed = EXCLUDED.removed,
                 rank = EXCLUDED.rank
             WHERE c8.rank <= EXCLUDED.rank
-            RETURNING removed;
+            RETURNING 1
             "#
         ))
         .await
@@ -211,7 +202,7 @@ pub async fn yes(
 
     let mut text = if until == 0 {
         format!(
-            "🔴 <a href='{0}'>{1}</a> получает бан навсегда.<blockquote expandable><b>Модератор: \
+            "🔴 <a href='{0}'>{1}</a> получает мут навсегда.<blockquote expandable><b>Модератор: \
              </b><a href='{2}'>{3}</a>",
             user.link(),
             user.full_name(),
@@ -220,13 +211,11 @@ pub async fn yes(
         )
     } else {
         format!(
-            "🔴 <a href='{0}'>{1}</a> получает бан на {2}.<blockquote expandable><b>Модератор: \
+            "🔴 <a href='{0}'>{1}</a> получает мут на {2}.<blockquote expandable><b>Модератор: \
              </b><a href='{3}'>{4}</a>",
             user.link(),
             user.full_name(),
-            TimeFormatted::<Utc>::new(until)
-                .until_at(now_ts)
-                .case(Case::Vin),
+            Elapsed::until_at(until, now_ts).case(Case::Vin),
             iam.link(),
             iam.full_name(),
         )

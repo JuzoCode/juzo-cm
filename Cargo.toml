@@ -28,12 +28,11 @@ sea-orm = { version = "2.0.0", features = [
     "runtime-tokio-rustls",
     "macros",
     "with-rust_decimal",
-    "with-chrono",
 ] }
 
 # Математика.
 rust_decimal = "1.42.1"
 
 # Время.
-chrono = { version = "0.4.45", features = ["serde"] }
+jiff = "1.1.1"
 

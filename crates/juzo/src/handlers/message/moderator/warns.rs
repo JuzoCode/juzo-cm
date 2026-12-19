@@ -1,14 +1,14 @@
 use core::fmt::Write;
 
-use chrono::{Timelike, Utc};
+use jiff::Timestamp;
 use juzo_core::{
     application::{ParseTgLink, UserIndex, UserModel},
     common::{
         emojis::{smail_pensil, smail_tick},
-        inflection::{plur_deleted_o, plur_warn},
+        inflection::{Case, plur_deleted_o, plur_warn},
         tools::time::add_datetime,
     },
-    domain::TimeFormatted,
+    domain::Elapsed,
 };
 use sea_orm::{ConnectionTrait, raw_sql};
 use telers::methods::SendMessage;
@@ -120,18 +120,15 @@ pub async fn add(
         return Ok(());
     }
     let chat_ids = message.chat().id();
+    let now_ts = Timestamp::now().as_second();
     // SAFETY: ¯\_(ツ)_/¯
-    let now = unsafe {
-        Utc::now()
-            .with_nanosecond(0)
-            .unwrap_unchecked()
-    };
+    let now = unsafe { Timestamp::from_second(now_ts).unwrap_unchecked() };
 
     let Some(delta) = add_datetime(now, system) else {
         return Ok(());
     };
 
-    let until = delta.timestamp();
+    let until = delta.as_second();
 
     if until == 1 {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
@@ -224,7 +221,7 @@ pub async fn add(
              {2}.</b><blockquote expandable><b>Модератор: </b><a href='{3}'>{4}</a>",
             user.link(),
             user.full_name(),
-            TimeFormatted::<Utc>::new(until).until_at(now.timestamp()),
+            Elapsed::until_at(until, now_ts).case(Case::Vin),
             iam.link(),
             iam.full_name(),
         )
