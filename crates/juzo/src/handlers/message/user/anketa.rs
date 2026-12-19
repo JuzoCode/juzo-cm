@@ -60,7 +60,7 @@ async fn show_core(
                 if let Some(r) = message
                     .reply_to_message()
                     .filter(|r| {
-                        Some(r.message_id()) != message.message_thread_id()
+                        !matches!(r, Message::ForumTopicCreated(_))
                             && !r
                                 .is_automatic_forward()
                                 .unwrap_or(false)
@@ -287,7 +287,7 @@ pub async fn first_appearance(
             if let Some(r) = message
                 .reply_to_message()
                 .filter(|r| {
-                    Some(r.message_id()) != message.message_thread_id()
+                    !matches!(r, Message::ForumTopicCreated(_))
                         && !r
                             .is_automatic_forward()
                             .unwrap_or(false)

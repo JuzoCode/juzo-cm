@@ -44,7 +44,7 @@ async fn up_core(
                 let Some(r) = message
                     .reply_to_message()
                     .filter(|r| {
-                        Some(r.message_id()) != message.message_thread_id()
+                        !matches!(r, Message::ForumTopicCreated(_))
                             && !r
                                 .is_automatic_forward()
                                 .unwrap_or(false)
@@ -66,7 +66,7 @@ async fn up_core(
                 let Some(r) = message
                     .reply_to_message()
                     .filter(|r| {
-                        Some(r.message_id()) != message.message_thread_id()
+                        !matches!(r, Message::ForumTopicCreated(_))
                             && !r
                                 .is_automatic_forward()
                                 .unwrap_or(false)
@@ -108,7 +108,7 @@ async fn up_core(
                 let Some(r) = message
                     .reply_to_message()
                     .filter(|r| {
-                        Some(r.message_id()) != message.message_thread_id()
+                        !matches!(r, Message::ForumTopicCreated(_))
                             && !r
                                 .is_automatic_forward()
                                 .unwrap_or(false)
@@ -132,7 +132,7 @@ async fn up_core(
             let Some(r) = message
                 .reply_to_message()
                 .filter(|r| {
-                    Some(r.message_id()) != message.message_thread_id()
+                    !matches!(r, Message::ForumTopicCreated(_))
                         && !r
                             .is_automatic_forward()
                             .unwrap_or(false)
@@ -341,7 +341,7 @@ pub async fn down(
             if let Some(r) = message
                 .reply_to_message()
                 .filter(|r| {
-                    Some(r.message_id()) != message.message_thread_id()
+                    !matches!(r, Message::ForumTopicCreated(_))
                         && !r
                             .is_automatic_forward()
                             .unwrap_or(false)
@@ -496,7 +496,7 @@ pub async fn remove(
             if let Some(r) = message
                 .reply_to_message()
                 .filter(|r| {
-                    Some(r.message_id()) != message.message_thread_id()
+                    !matches!(r, Message::ForumTopicCreated(_))
                         && !r
                             .is_automatic_forward()
                             .unwrap_or(false)
