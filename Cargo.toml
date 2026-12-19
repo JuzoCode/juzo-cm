@@ -19,11 +19,11 @@ debug = 0
 debug = false
 
 [workspace.dependencies]
-tokio = { version = "1.52.1", features = ["full"] }
-telers = { git = "https://github.com/Desiders/telers", rev = "ce87e5497ba207841024030d6db72a0ea1b57a42", default-features = false, features = ["default-tls", "serde"]}
+tokio = { version = "1.54.2", features = ["full"] }
+telers = { git = "https://github.com/Desiders/telers", rev = "edd41a4087425028443eeeeba5ae7336d441533c", default-features = false, features = ["default-tls", "serde"]}
 
 # БД.
-sea-orm = { version = "2.0.0", features = [
+sea-orm = { version = "2.0.4", features = [
     "sqlx-postgres",
     "runtime-tokio-rustls",
     "macros",

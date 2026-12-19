@@ -4,7 +4,7 @@ use juzo_core::{application::FullName, common::validation::is_premium_id};
 use sea_orm::{ConnectionTrait, raw_sql};
 use telers::{
     methods::{GetMe, SendMessage},
-    types::{Chat, InlineKeyboardButton, InlineKeyboardMarkup, User},
+    types::{BotFullInfo, Chat, InlineKeyboardButton, InlineKeyboardMarkup},
 };
 
 use super::super::*;
@@ -41,9 +41,30 @@ pub async fn yes(
     let gme = bot
         .send(GetMe::new())
         .await
-        .unwrap_or(User::new(7904911220i64, false, "Juzo | Чат-менеджер").username("juzo_cm_bot"));
+        .unwrap_or(
+            BotFullInfo::new(
+                7904911220i64,
+                // По TBA параметр is_bot всегда равен true...
+                // Ну вот, врут, тут равен false
+                false,
+                "Juzo | Чат-менеджер",
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            )
+            .username("juzo_cm_bot"),
+        );
 
-    let full_name = FullName::new(&gme.first_name, gme.last_name.as_deref());
+    let full_name = FullName::new(&gme.first_name, None);
     let smail = if is_premium_id(gme.id) {
         "👩‍💼"
     } else {
