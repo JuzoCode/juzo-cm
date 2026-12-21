@@ -66,9 +66,9 @@ pub async fn yes(
 
     let full_name = FullName::new(&gme.first_name, None);
     let smail = if is_premium_id(gme.id) {
-        "👩‍💼"
+        "<tg-emoji emoji-id='5275990830597847927'>👩‍💻</tg-emoji>"
     } else {
-        "👨‍💻"
+        "<tg-emoji emoji-id='5278660019628322818'>👨‍💻</tg-emoji>"
     };
 
     let mut first = true;
@@ -79,9 +79,8 @@ pub async fn yes(
     };
 
     let mut text = format!(
-        "<tg-emoji emoji-id='5411130718141066890'>{smail}</tg-emoji> <b><a href= \
-         'https://t.me/{username}'>{0}</a> приветствует вас!</b>\n\
-         * <code>мой спам</code> — проверить, есть ли вы в базе «Джузо-антиспам».\n\
+        "{smail} <b><a href='https://t.me/{username}'>{0}</a> приветствует вас!</b>\n \
+         * <code>мой спам</code> — проверить, есть ли вы в базе «Джузо-антиспам».\n \
          <tg-emoji emoji-id='5235608693382359376'>📖</tg-emoji> \
          <a href='https://teletype.media/@juzo_cm/EULA'>Пользовательское соглашение</a>",
         full_name.as_str()

@@ -94,7 +94,7 @@ async fn show_core(
                 COALESCE(
                     'https://t.me/' || u.username,
                     'tg://openmessage/user_id=' || a3.agents_ids::text
-                ) AS link,
+                ),
                 a3.added,
                 a3.reason,
                 a3.function
@@ -113,7 +113,7 @@ async fn show_core(
                 COALESCE(
                     'https://t.me/' || u.username,
                     'tg://openmessage/user_id=' || a.agents_ids::text
-                ) AS link,
+                ),
                 a.removed,
                 a.count,
                 a.reason,
