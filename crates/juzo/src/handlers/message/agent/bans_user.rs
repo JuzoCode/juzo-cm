@@ -198,6 +198,7 @@ async fn show_core(
             (
                 ban.try_get_by_index::<String>(0)
                     .unwrap_unchecked(),
+                // SAFETY: ¯\_(ツ)_/¯
                 Timestamp::from_second(
                     ban.try_get_by_index::<i64>(1)
                         .unwrap_unchecked(),
@@ -243,6 +244,7 @@ async fn show_core(
                     .unwrap_unchecked(),
                 row.try_get_by_index::<String>(1)
                     .unwrap_unchecked(),
+                // SAFETY: ¯\_(ツ)_/¯
                 Timestamp::from_second(
                     row.try_get_by_index::<i64>(2)
                         .unwrap_unchecked(),
@@ -264,25 +266,23 @@ async fn show_core(
             _ => unsafe { unreachable() },
         };
 
-        let _ = write!(
-            text,
-            "\n🗓 Последний вынос из базы <b>«{f}»</b>\n* В сумме <b>{0}</b>.",
-            plur_mark(count as u64)
-        );
-
-        if !reason.is_empty() {
+        if reason.is_empty() {
             let _ = write!(
                 text,
-                "\n<blockquote expandable><b>Причина: </b>{reason}\n<b>Модератор: </b><a \
-                 href='{link}'>{full_name}</a> в {0}</blockquote>\n",
-                removed.strftime("%d.%m.%Y %H:%M")
+                "\n🗓 Последний вынос из базы <b>«{f}»</b>\n* В сумме <b>{0}</b>.\n<blockquote \
+                 expandable><b>Модератор: </b><a href='{link}'>{full_name}</a> в \
+                 {1}</blockquote>\n",
+                plur_mark(count as u64),
+                removed.strftime("%d.%m.%Y %H:%M"),
             );
         } else {
             let _ = write!(
                 text,
-                "\n<blockquote expandable><b>Модератор: </b><a href='{link}'>{full_name}</a> в \
-                 {0}</blockquote>\n",
-                removed.strftime("%d.%m.%Y %H:%M")
+                "\n🗓 Последний вынос из базы <b>«{f}»</b>\n* В сумме <b>{0}</b>.\n<blockquote \
+                 expandable><b>Причина: </b>{reason}\n<b>Модератор: </b><a \
+                 href='{link}'>{full_name}</a> в {1}</blockquote>\n",
+                plur_mark(count as u64),
+                removed.strftime("%d.%m.%Y %H:%M"),
             );
         }
     }
@@ -296,6 +296,7 @@ async fn show_core(
                 block
                     .try_get_by_index::<String>(1)
                     .unwrap_unchecked(),
+                // SAFETY: ¯\_(ツ)_/¯
                 Timestamp::from_second(
                     block
                         .try_get_by_index::<i64>(2)
@@ -319,17 +320,20 @@ async fn show_core(
             _ => unsafe { unreachable() },
         };
 
-        let _ = write!(
-            text,
-            "\n{smail} <b>{f}</b>\n<blockquote expandable><b>Модератор: </b><a \
-             href='{link}'>{full_name}</a> в {0}",
-            added.strftime("%d.%m.%Y %H:%M")
-        );
-
-        if !reason.is_empty() {
-            let _ = write!(text, "\n<b>Причина: </b>{reason}</blockquote>\n");
+        if reason.is_empty() {
+            let _ = write!(
+                text,
+                "\n{smail} <b>{f}</b>\n<blockquote expandable><b>Модератор: </b><a \
+                 href='{link}'>{full_name}</a> в {0}</blockquote>",
+                added.strftime("%d.%m.%Y %H:%M")
+            );
         } else {
-            text.push_str("</blockquote>\n");
+            let _ = write!(
+                text,
+                "\n{smail} <b>{f}</b>\n<blockquote expandable><b>Модератор: </b><a \
+                 href='{link}'>{full_name}</a> в {0}\n<b>Причина: </b>{reason}</blockquote>",
+                added.strftime("%d.%m.%Y %H:%M")
+            );
         }
     }
 

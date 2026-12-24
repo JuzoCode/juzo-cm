@@ -189,6 +189,7 @@ pub async fn my_spam(
                     .unwrap_unchecked(),
                 row.try_get_by_index::<i64>(4)
                     .unwrap_unchecked(),
+                // SAFETY: ¯\_(ツ)_/¯
                 Timestamp::from_second(
                     row.try_get_by_index::<i64>(5)
                         .unwrap_unchecked(),

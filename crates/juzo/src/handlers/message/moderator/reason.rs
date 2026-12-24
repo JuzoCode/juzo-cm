@@ -150,6 +150,7 @@ pub async fn info(
             (
                 row.try_get_by_index::<i64>(2)
                     .unwrap_unchecked(),
+                // SAFETY: ¯\_(ツ)_/¯
                 Timestamp::from_second(
                     row.try_get_by_index::<i64>(3)
                         .unwrap_unchecked(),
@@ -326,6 +327,7 @@ pub async fn scam(
         (
             row.try_get_by_index::<String>(0)
                 .unwrap_unchecked(),
+            // SAFETY: ¯\_(ツ)_/¯
             Timestamp::from_second(
                 row.try_get_by_index::<i64>(1)
                     .unwrap_unchecked(),
