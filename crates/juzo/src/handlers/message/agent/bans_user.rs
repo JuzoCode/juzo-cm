@@ -85,7 +85,39 @@ async fn show_core(
         ArgsResult::Unk => return Ok(()),
     };
 
-    let (blocks, rows) = tokio::join!(
+    let (bans, blocks, rows) = tokio::join!(
+        db.query_all_raw(raw_sql!(
+            Postgres,
+            r#"
+            SELECT
+                b.reason,
+                b.added,
+                b.removed,
+                b.rank,
+                COALESCE(
+                    'https://t.me/' || u.username,
+                    'tg://openmessage/user_id=' || b.moder_ids::text
+                ),
+                u.full_name
+            FROM (
+                SELECT reason, added, removed, rank, moder_ids
+                FROM c8
+                WHERE user_ids = {user.ids}
+                    AND is_ban
+                    AND to_return
+                    AND (
+                        removed > EXTRACT(EPOCH FROM now())::bigint
+                        OR removed = 0
+                    )
+                ORDER BY added DESC
+                LIMIT 6
+            ) AS b
+            LEFT JOIN u
+                ON {full}
+                AND u.user_ids = b.moder_ids
+            ORDER BY b.added DESC
+            "#
+        )),
         db.query_all_raw(raw_sql!(
             Postgres,
             r#"
@@ -142,8 +174,9 @@ async fn show_core(
 
     let blocks = blocks.unwrap_or_default();
     let rows = rows.unwrap_or_default();
+    let bans = bans.unwrap_or_default();
 
-    if blocks.is_empty() && rows.is_empty() {
+    if blocks.is_empty() && rows.is_empty() && bans.is_empty() {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
             "<b>Баны <a href='{0}'>{1}</a>.</b>\n\n🗓 Абсолютно чист и <b>не имеет выносов</b> в \
              базах Джузо",
@@ -159,6 +192,49 @@ async fn show_core(
         user.link(),
         user.full_name()
     );
+
+    for ban in bans.iter().take(5) {
+        let (reason, added, removed) = unsafe {
+            (
+                ban.try_get_by_index::<String>(0)
+                    .unwrap_unchecked(),
+                Timestamp::from_second(
+                    ban.try_get_by_index::<i64>(1)
+                        .unwrap_unchecked(),
+                )
+                .unwrap_unchecked()
+                .to_zoned_datetime(TimeZone::system()),
+                ban.try_get_by_index::<i64>(2)
+                    .unwrap_unchecked(),
+            )
+        };
+
+        let status = if removed == 0 {
+            "Навсегда"
+        } else {
+            "На время"
+        };
+
+        if reason.is_empty() {
+            let _ = write!(
+                text,
+                "* {0},<b> в {1}</b>. {status}\n",
+                added.strftime("%d.%m.%Y"),
+                added.strftime("%-H.%M"),
+            );
+        } else {
+            let _ = write!(
+                text,
+                "* {0},<b> за </b><i>{reason}</i><b> в {1}</b>. {status}\n",
+                added.strftime("%d.%m.%Y"),
+                added.strftime("%-H.%M"),
+            );
+        }
+    }
+
+    if !bans.is_empty() && rows.is_empty() && blocks.is_empty() {
+        text.push_str("\n🗓 <b>Не имеет выносов</b> в базах Джузо\n");
+    }
 
     for row in &rows {
         let (full_name, link, removed, count, reason, function) = unsafe {
@@ -195,17 +271,17 @@ async fn show_core(
         );
 
         if !reason.is_empty() {
-            let _ = writeln!(
+            let _ = write!(
                 text,
                 "\n<blockquote expandable><b>Причина: </b>{reason}\n<b>Модератор: </b><a \
-                 href='{link}'>{full_name}</a> в {0}</blockquote>",
+                 href='{link}'>{full_name}</a> в {0}</blockquote>\n",
                 removed.strftime("%d.%m.%Y %H:%M")
             );
         } else {
-            let _ = writeln!(
+            let _ = write!(
                 text,
                 "\n<blockquote expandable><b>Модератор: </b><a href='{link}'>{full_name}</a> в \
-                 {0}</blockquote>",
+                 {0}</blockquote>\n",
                 removed.strftime("%d.%m.%Y %H:%M")
             );
         }
@@ -251,7 +327,7 @@ async fn show_core(
         );
 
         if !reason.is_empty() {
-            let _ = writeln!(text, "\n<b>Причина: </b>{reason}</blockquote>");
+            let _ = write!(text, "\n<b>Причина: </b>{reason}</blockquote>\n");
         } else {
             text.push_str("</blockquote>\n");
         }
