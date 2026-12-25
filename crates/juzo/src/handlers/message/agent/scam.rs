@@ -1,9 +1,8 @@
 use juzo_core::{
     application::{JuzoAgent, UserIds, UserIndex, UserModel},
     common::emojis::{smail_pensil, smail_tick, smail_warning},
-    db::agent::{BlockFunc, prelude::BlockSystem},
 };
-use sea_orm::{ConnectionTrait, EntityTrait, raw_sql};
+use sea_orm::{ConnectionTrait, raw_sql};
 use telers::{methods::SendMessage, types::ReplyParameters};
 
 use super::super::*;
@@ -207,8 +206,16 @@ pub async fn delete(
         ArgsResult::Unk => return Ok(()),
     };
 
-    let Ok(res) = BlockSystem::delete_by_id((user.ids, BlockFunc::Scam))
-        .exec(&db)
+    let Ok(Some(row)) = db
+        .query_one_raw(raw_sql!(
+            Postgres,
+            r#"
+            DELETE FROM a3
+            WHERE user_ids = {user.ids}
+                AND function = 0
+            RETURNING 1
+            "#
+        ))
         .await
     else {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
@@ -221,16 +228,32 @@ pub async fn delete(
         return Ok(());
     };
 
-    if res.rows_affected > 0 {
+    // SAFETY: EXISTS always returns a non-NULL bool, so try_get cannot fail
+    let deleted = unsafe {
+        row.try_get_by_index::<bool>(0)
+            .unwrap_unchecked()
+    };
+
+    if !deleted {
         bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} <a href='{1}'>{2}</a> вынесен из «Juzo | Scam System»",
-            smail_tick(true),
+            "{0} <a href='{1}'>{2}</a> не находится в базе скама.",
+            smail_pensil(true),
             user.link(),
             user.full_name(),
         )))
         .await?;
+        return Ok(());
+    }
 
-        let _ = bot
+    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+        "{0} <a href='{1}'>{2}</a> вынесен из «Juzo | Scam System»",
+        smail_tick(true),
+        user.link(),
+        user.full_name(),
+    )))
+    .await?;
+
+    let _ = bot
             .send(
                 JuzoAnswer::<SendMessage>::to(&message)
                     .text(
@@ -241,17 +264,7 @@ pub async fn delete(
                     .chat_id(user.ids.0)
                     .business_connection_id_option::<&str>(None)
                     .reply_parameters_option::<ReplyParameters>(None),
-            )
-            .await;
-    } else {
-        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} <a href='{1}'>{2}</a> не находится в базе скама.",
-            smail_pensil(true),
-            user.link(),
-            user.full_name(),
-        )))
-        .await?;
-    }
+            ).await;
 
     Ok(())
 }

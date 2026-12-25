@@ -181,7 +181,7 @@ async fn show_core(
             "<b>Баны <a href='{0}'>{1}</a>.</b>\n\n🗓 Абсолютно чист и <b>не имеет выносов</b> в \
              базах Джузо",
             user.link(),
-            user.full_name()
+            user.full_name(),
         )))
         .await?;
         return Ok(());
@@ -190,7 +190,7 @@ async fn show_core(
     let mut text = format!(
         "<b>Баны <a href='{0}'>{1}</a>.</b>\n",
         user.link(),
-        user.full_name()
+        user.full_name(),
     );
 
     for ban in bans.iter().take(5) {
@@ -325,14 +325,14 @@ async fn show_core(
                 text,
                 "\n{smail} <b>{f}</b>\n<blockquote expandable><b>Модератор: </b><a \
                  href='{link}'>{full_name}</a> в {0}</blockquote>",
-                added.strftime("%d.%m.%Y %H:%M")
+                added.strftime("%d.%m.%Y %H:%M"),
             );
         } else {
             let _ = write!(
                 text,
                 "\n{smail} <b>{f}</b>\n<blockquote expandable><b>Модератор: </b><a \
                  href='{link}'>{full_name}</a> в {0}\n<b>Причина: </b>{reason}</blockquote>",
-                added.strftime("%d.%m.%Y %H:%M")
+                added.strftime("%d.%m.%Y %H:%M"),
             );
         }
     }
