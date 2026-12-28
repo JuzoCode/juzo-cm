@@ -38,7 +38,9 @@ pub async fn sweets(
             let last = args[len - 1];
 
             if let Some(link) = ParseTgLink::new(&text[last]) {
-                let Some(value) = parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) }) else {
+                let Some(value) =
+                    parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) })
+                else {
                     return Ok(());
                 };
                 let Ok(found_user) = user_ind
@@ -295,7 +297,9 @@ pub async fn gold(
             let last = args[len - 1];
 
             if let Some(link) = ParseTgLink::new(&text[last]) {
-                let Some(value) = parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) }) else {
+                let Some(value) =
+                    parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) })
+                else {
                     return Ok(());
                 };
                 let Ok(found_user) = user_ind
@@ -550,7 +554,9 @@ pub async fn score(
             let last = args[len - 1];
 
             if let Some(link) = ParseTgLink::new(&text[last]) {
-                let Some(value) = parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) }) else {
+                let Some(value) =
+                    parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) })
+                else {
                     return Ok(());
                 };
                 let Ok(found_user) = user_ind
