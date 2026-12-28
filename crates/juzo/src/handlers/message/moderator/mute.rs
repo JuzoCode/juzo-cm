@@ -49,7 +49,7 @@ pub async fn yes(
                 else {
                     return Ok(());
                 };
-                (&text[args[0].start..last.start], found_user)
+                unsafe { (text.get_unchecked(args[0].start..last.start), found_user) }
             } else {
                 let Some(r) = message
                     .reply_to_message()
@@ -62,12 +62,15 @@ pub async fn yes(
                 else {
                     return Ok(());
                 };
-                // SAFETY: TBA will never return None in message.from().
-                (&text[args[0].start..last.end], unsafe {
-                    r.from()
-                        .unwrap_unchecked()
-                        .into()
-                })
+                unsafe {
+                    (
+                        text.get_unchecked(args[0].start..last.end),
+                        // SAFETY: TBA will never return None in message.from().
+                        r.from()
+                            .unwrap_unchecked()
+                            .into(),
+                    )
+                }
             }
         }
         ArgsResult::None => {

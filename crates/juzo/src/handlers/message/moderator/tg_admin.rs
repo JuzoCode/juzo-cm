@@ -29,11 +29,14 @@ pub async fn add(
         ArgsResult::Some(args, len) => {
             let last = args[len - 1];
 
-            let (tag, link) = if let Some(link) = ParseTgLink::new(&text[last]) {
-                (&text[args[0].start..last.start], Some(link))
-            } else {
-                (&text[args[0].start..last.end], None)
+            let (tag, link) = unsafe {
+                if let Some(link) = ParseTgLink::new(&text[last]) {
+                    (text.get_unchecked(args[0].start..last.start), Some(link))
+                } else {
+                    (text.get_unchecked(args[0].start..last.end), None)
+                }
             };
+
             if tag.is_empty()
                 || tag
                     .chars()

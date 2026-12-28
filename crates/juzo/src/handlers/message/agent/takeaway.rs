@@ -91,7 +91,7 @@ pub async fn delete(
                 } else if let Ok(value) = text[a2].parse() {
                     (&text[a1], value, found_user)
                 } else {
-                    (&text[a1.start..a2.end], 1, found_user)
+                    unsafe { (text.get_unchecked(a1.start..a2.end), 1, found_user) }
                 }
             }
         }
@@ -106,7 +106,7 @@ pub async fn delete(
                 if let Ok(value) = text[a2].parse() {
                     (&text[a1], value, found_user)
                 } else {
-                    (&text[a1.start..a2.end], 1, found_user)
+                    unsafe { (text.get_unchecked(a1.start..a2.end), 1, found_user) }
                 }
             } else {
                 let found_user = if let Some(r) = message
@@ -134,7 +134,7 @@ pub async fn delete(
                 let Ok(value) = text[a3].parse() else {
                     return Ok(());
                 };
-                (&text[a1.start..a2.end], value, found_user)
+                unsafe { (text.get_unchecked(a1.start..a2.end), value, found_user) }
             }
         }
         ArgsResult::Some([a1, a2, a3, a4], 4) => {
@@ -147,7 +147,7 @@ pub async fn delete(
             else {
                 return Ok(());
             };
-            (&text[a1.start..a2.end], value, found_user)
+            unsafe { (text.get_unchecked(a1.start..a2.end), value, found_user) }
         }
         ArgsResult::None => unsafe { core::intrinsics::unreachable() },
         _ => return Ok(()),

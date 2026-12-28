@@ -38,7 +38,7 @@ pub async fn sweets(
             let last = args[len - 1];
 
             if let Some(link) = ParseTgLink::new(&text[last]) {
-                let Some(value) = parse_amount(&text[args[0].start..last.start]) else {
+                let Some(value) = parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) }) else {
                     return Ok(());
                 };
                 let Ok(found_user) = user_ind
@@ -60,7 +60,9 @@ pub async fn sweets(
                 else {
                     return Ok(());
                 };
-                let Some(value) = parse_amount(&text[args[0].start..last.end]) else {
+                let Some(value) =
+                    parse_amount(unsafe { text.get_unchecked(args[0].start..last.end) })
+                else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
@@ -293,7 +295,7 @@ pub async fn gold(
             let last = args[len - 1];
 
             if let Some(link) = ParseTgLink::new(&text[last]) {
-                let Some(value) = parse_amount(&text[args[0].start..last.start]) else {
+                let Some(value) = parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) }) else {
                     return Ok(());
                 };
                 let Ok(found_user) = user_ind
@@ -315,7 +317,9 @@ pub async fn gold(
                 else {
                     return Ok(());
                 };
-                let Some(value) = parse_amount(&text[args[0].start..last.end]) else {
+                let Some(value) =
+                    parse_amount(unsafe { text.get_unchecked(args[0].start..last.end) })
+                else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().
@@ -546,7 +550,7 @@ pub async fn score(
             let last = args[len - 1];
 
             if let Some(link) = ParseTgLink::new(&text[last]) {
-                let Some(value) = parse_amount(&text[args[0].start..last.start]) else {
+                let Some(value) = parse_amount(unsafe { text.get_unchecked(args[0].start..last.start) }) else {
                     return Ok(());
                 };
                 let Ok(found_user) = user_ind
@@ -568,7 +572,9 @@ pub async fn score(
                 else {
                     return Ok(());
                 };
-                let Some(value) = parse_amount(&text[args[0].start..last.end]) else {
+                let Some(value) =
+                    parse_amount(unsafe { text.get_unchecked(args[0].start..last.end) })
+                else {
                     return Ok(());
                 };
                 // SAFETY: TBA will never return None in message.from().

@@ -38,7 +38,7 @@ pub async fn _add(
             let Ok(value) = text[last].parse() else {
                 return Ok(());
             };
-            (&text[args[0].start..last.start], value)
+            unsafe { (text.get_unchecked(args[0].start..last.start), value) }
         }
         _ => return Ok(()),
     };
