@@ -1,8 +1,20 @@
+use core::fmt::Write;
+
 use juzo_core::{
     application::{JuzoAgent, ParseTgLink, UserIndex, UserModel},
-    common::emojis::{smail_tick, smail_warning},
+    common::{
+        emojis::{
+            smail_asterisks, smail_gold, smail_pensil, smail_score, smail_sweets, smail_tick,
+            smail_warning,
+        },
+        inflection::{plur_asterisks, plur_gold, plur_score, plur_sweets},
+    },
+    gender,
 };
-use sea_orm::{ConnectionTrait, raw_sql};
+use sea_orm::{
+    ConnectionTrait, raw_sql, sea_query::value::prelude::rust_decimal::prelude::ToPrimitive,
+    sqlx::types::Decimal,
+};
 use telers::methods::SendMessage;
 
 use super::super::*;
@@ -63,15 +75,20 @@ pub async fn yes(
                     }) {
                     // SAFETY: TBA will never return None in message.from().
                     unsafe {
-                        r.from()
-                            .unwrap_unchecked()
-                            .into()
+                        UserModel::new(
+                            r.from()
+                                .unwrap_unchecked(),
+                        )
+                        .db(&db)
+                        .await
                     }
                 } else if message
                     .business_connection_id()
                     .is_some()
                 {
-                    message.chat().into()
+                    UserModel::new(message.chat())
+                        .db(&db)
+                        .await
                 } else {
                     return Ok(());
                 };
@@ -95,7 +112,8 @@ pub async fn yes(
             match &bytes[start..i] {
                 CANDY => functions |= 1,
                 SS | STARS => functions |= 2,
-                COINS => functions |= 4,
+                COINS => return Ok(()),
+                // COINS => functions |= 4,
                 GOLD => functions |= 8,
                 SCORE => functions |= 16,
                 BAG => functions |= 32,
@@ -116,11 +134,11 @@ pub async fn yes(
 
     let functions = functions | (functions >> 5) * 31;
 
-    let Ok(_) = db
-        .execute_raw(raw_sql!(
+    let row = match db
+        .query_one_raw(raw_sql!(
             Postgres,
             r#"
-            WITH upd AS (
+            WITH zeroing AS (
                 UPDATE u2 SET
                     sweets = CASE WHEN ({functions} & 1) != 0 THEN 0 ELSE sweets END,
                     asterisks = CASE WHEN ({functions} & 2) != 0 THEN 0::oid ELSE asterisks END,
@@ -128,41 +146,117 @@ pub async fn yes(
                     gold = CASE WHEN ({functions} & 8) != 0 THEN 0::oid ELSE gold END,
                     score = CASE WHEN ({functions} & 16) != 0 THEN 0::oid ELSE score END
                 WHERE user_ids = {user.ids}
-                RETURNING 1
+                    AND (
+                        (({functions} & 1) != 0 AND sweets > 0)
+                        OR (({functions} & 2) != 0 AND asterisks > 0::oid)
+                        OR (({functions} & 4) != 0 AND coins > 0::oid)
+                        OR (({functions} & 8) != 0 AND gold > 0::oid)
+                        OR (({functions} & 16) != 0 AND score > 0::oid)
+                    )
+                RETURNING old.sweets, old.asterisks, old.coins, old.gold, old.score
+            ),
+            logging AS (
+                INSERT INTO u5 (
+                    user_ids,
+                    peer_ids,
+                    balance,
+                    amount,
+                    log,
+                    currency
+                )
+                SELECT {user.ids}, {my_ids}, v.balance, 0, v.log, v.currency
+                FROM zeroing
+                CROSS JOIN LATERAL (
+                    VALUES
+                        (1, 4, 1, zeroing.sweets),
+                        (3, 5, 8, zeroing.gold::bigint),
+                        (2, 3, 16, zeroing.score::bigint)
+                ) AS v (currency, log, bit, balance)
+                WHERE ({functions} & v.bit) != 0 AND v.balance > 0
             )
-            INSERT INTO u5 (
-                user_ids,
-                peer_ids,
-                balance,
-                amount,
-                log,
-                currency
-            )
-            SELECT {user.ids}, {my_ids}, 0, 0, v.log, v.currency
-            FROM upd,
-                (VALUES (1, 4, 1), (3, 5, 8), (2, 3, 16)) AS v (currency, log, bit)
-            WHERE ({functions} & v.bit) != 0
+            SELECT
+                trunc(zeroing.sweets),
+                zeroing.asterisks,
+                zeroing.gold,
+                zeroing.score
+            FROM zeroing
             "#
         ))
         .await
-    else {
-        bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-            "{0} Обнуление мешка <a href='{1}'>{2}</a> получилось <b>неудачным</b>.",
-            smail_warning(true),
-            user.link(),
-            user.full_name(),
-        )))
-        .await?;
-        return Ok(());
+    {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            let g1 = gender!(user.gender => ["ей", "ему"]);
+
+            bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+                "{0} У <a href='{1}'>{2}</a> не осталось ничего, кроме пыли да мрака, хоть бы \
+                 {g1} это оставили.",
+                smail_pensil(true),
+                user.link(),
+                user.full_name(),
+            )))
+            .await?;
+            return Ok(());
+        }
+        _ => {
+            bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
+                "{0} Обнуление мешка <a href='{1}'>{2}</a> получилось <b>неудачным</b>.",
+                smail_warning(true),
+                user.link(),
+                user.full_name(),
+            )))
+            .await?;
+            return Ok(());
+        }
+    };
+    let (sweets, asterisks, gold, score) = unsafe {
+        (
+            row.try_get_by_index::<Decimal>(0)
+                .unwrap_unchecked()
+                .to_u32()
+                .unwrap_unchecked(),
+            row.try_get_by_index::<u32>(1)
+                .unwrap_unchecked(),
+            row.try_get_by_index::<u32>(2)
+                .unwrap_unchecked(),
+            row.try_get_by_index::<u32>(3)
+                .unwrap_unchecked(),
+        )
     };
 
-    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(format!(
-        "{0} Мешок <a href='{1}'>{2}</a> обнулен",
+    let mut text = format!(
+        "{0} Мешок <a href='{1}'>{2}</a> был обнулён.\n<b>В мешке хранилось:</b><blockquote \
+         expandable>",
         smail_tick(true),
         user.link(),
         user.full_name(),
-    )))
-    .await?;
+    );
+
+    if (functions & 8) != 0 && gold > 0 {
+        let _ = write!(text, "{0} {1}", smail_gold(true), plur_gold(gold));
+    }
+
+    if (functions & 16) != 0 && score > 0 {
+        let _ = write!(text, "\n{0} {1}", smail_score(true), plur_score(score));
+    }
+
+    if (functions & 1) != 0 && sweets > 0 {
+        let _ = write!(text, "\n{0} {1}", smail_sweets(true), plur_sweets(sweets));
+    }
+
+    if (functions & 2) != 0 && asterisks > 0 {
+        let _ = write!(
+            text,
+            "\n{0} {1}</blockquote>",
+            smail_asterisks(true),
+            plur_asterisks(asterisks),
+        );
+    } else {
+        text.push_str("</blockquote>");
+    }
+
+    bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
+        .await?;
 
     Ok(())
 }
