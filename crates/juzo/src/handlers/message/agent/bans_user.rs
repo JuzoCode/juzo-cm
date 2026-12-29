@@ -324,14 +324,14 @@ async fn show_core(
             let _ = write!(
                 text,
                 "\n{smail} <b>{f}</b>\n<blockquote expandable><b>Модератор: </b><a \
-                 href='{link}'>{full_name}</a> в {0}</blockquote>",
+                 href='{link}'>{full_name}</a> в {0}</blockquote>\n",
                 added.strftime("%d.%m.%Y %H:%M"),
             );
         } else {
             let _ = write!(
                 text,
                 "\n{smail} <b>{f}</b>\n<blockquote expandable><b>Модератор: </b><a \
-                 href='{link}'>{full_name}</a> в {0}\n<b>Причина: </b>{reason}</blockquote>",
+                 href='{link}'>{full_name}</a> в {0}\n<b>Причина: </b>{reason}</blockquote>\n",
                 added.strftime("%d.%m.%Y %H:%M"),
             );
         }
