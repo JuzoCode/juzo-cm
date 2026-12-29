@@ -225,7 +225,7 @@ pub async fn yes(
     };
 
     let mut text = format!(
-        "{0} Мешок <a href='{1}'>{2}</a> был обнулён.\n<b>В мешке хранилось:</b><blockquote \
+        "{0} Мешок <a href='{1}'>{2}</a> был обнулён.\n<b>В мешке хранили:</b><blockquote \
          expandable>",
         smail_tick(true),
         user.link(),
@@ -233,15 +233,25 @@ pub async fn yes(
     );
 
     if (functions & 8) != 0 && gold > 0 {
-        let _ = write!(text, "{0} {1}", smail_gold(true), plur_gold(gold));
+        let _ = write!(text, "{0} {1}", smail_gold(true), plur_gold(gold).vin());
     }
 
     if (functions & 16) != 0 && score > 0 {
-        let _ = write!(text, "\n{0} {1}", smail_score(true), plur_score(score));
+        let _ = write!(
+            text,
+            "\n{0} {1}",
+            smail_score(true),
+            plur_score(score).vin(),
+        );
     }
 
     if (functions & 1) != 0 && sweets > 0 {
-        let _ = write!(text, "\n{0} {1}", smail_sweets(true), plur_sweets(sweets));
+        let _ = write!(
+            text,
+            "\n{0} {1}",
+            smail_sweets(true),
+            plur_sweets(sweets).vin(),
+        );
     }
 
     if (functions & 2) != 0 && asterisks > 0 {
@@ -249,7 +259,7 @@ pub async fn yes(
             text,
             "\n{0} {1}</blockquote>",
             smail_asterisks(true),
-            plur_asterisks(asterisks),
+            plur_asterisks(asterisks).vin(),
         );
     } else {
         text.push_str("</blockquote>");
