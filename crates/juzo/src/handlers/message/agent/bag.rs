@@ -1,4 +1,4 @@
-use core::fmt::Write;
+use core::{cmp::Reverse, fmt::Write};
 
 use juzo_core::{
     application::{JuzoAgent, ParseTgLink, UserIndex, UserModel},
@@ -164,7 +164,7 @@ pub async fn yes(
                     log,
                     currency
                 )
-                SELECT {user.ids}, {my_ids}, v.balance, 0, v.log, v.currency
+                SELECT {user.ids}, {my_ids}, 0, -v.balance, v.log, v.currency
                 FROM zeroing
                 CROSS JOIN LATERAL (
                     VALUES
@@ -209,6 +209,7 @@ pub async fn yes(
             return Ok(());
         }
     };
+
     let (sweets, asterisks, gold, score) = unsafe {
         (
             row.try_get_by_index::<Decimal>(0)
@@ -224,6 +225,7 @@ pub async fn yes(
         )
     };
 
+    let mut lines = Vec::with_capacity(4);
     let mut text = format!(
         "{0} Мешок <a href='{1}'>{2}</a> был обнулён.\n<b>В мешке хранили:</b><blockquote \
          expandable>",
@@ -233,37 +235,49 @@ pub async fn yes(
     );
 
     if (functions & 8) != 0 && gold > 0 {
-        let _ = write!(text, "{0} {1}", smail_gold(true), plur_gold(gold).vin());
+        lines.push((
+            smail_gold(true),
+            plur_gold(gold)
+                .vin()
+                .to_string(),
+        ));
     }
 
     if (functions & 16) != 0 && score > 0 {
-        let _ = write!(
-            text,
-            "\n{0} {1}",
+        lines.push((
             smail_score(true),
-            plur_score(score).vin(),
-        );
+            plur_score(score)
+                .vin()
+                .to_string(),
+        ));
     }
 
     if (functions & 1) != 0 && sweets > 0 {
-        let _ = write!(
-            text,
-            "\n{0} {1}",
+        lines.push((
             smail_sweets(true),
-            plur_sweets(sweets).vin(),
-        );
+            plur_sweets(sweets)
+                .vin()
+                .to_string(),
+        ));
     }
 
     if (functions & 2) != 0 && asterisks > 0 {
-        let _ = write!(
-            text,
-            "\n{0} {1}</blockquote>",
+        lines.push((
             smail_asterisks(true),
-            plur_asterisks(asterisks).vin(),
-        );
-    } else {
-        text.push_str("</blockquote>");
+            plur_asterisks(asterisks)
+                .vin()
+                .to_string(),
+        ));
     }
+
+    lines.sort_by_key(|(_, label)| Reverse(label.chars().count()));
+
+    for (i, (smail, label)) in lines.iter().enumerate() {
+        let sep = if i == 0 { "" } else { "\n" };
+        let _ = write!(text, "{sep}{smail} {label}");
+    }
+
+    text.push_str("</blockquote>");
 
     bot.send(JuzoAnswer::<SendMessage>::to(&message).text(text))
         .await?;
